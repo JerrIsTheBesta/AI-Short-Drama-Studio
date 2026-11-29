@@ -39,7 +39,7 @@ test('원문, 캐릭터 선택, 말투를 한국어 PCM 요청에 반영하고 �
     const body = JSON.parse(init.body)
     assert.equal(body.language_code, 'ko')
     assert.equal(body.model_id, 'eleven_v4')
-    assert.equal(body.text, `[whispers] [anxiously] ${text}`)
+    assert.equal(body.text, `[whispering] ${text}`)
     assert.deepEqual(body.voice_settings, { stability: 0.4, similarity_boost: 0.75 })
     assert.equal(body.previous_text, delivery.delivery.previousText)
     return new Response(new Uint8Array(48_000), { headers: { 'character-cost': '18' } })
@@ -80,7 +80,7 @@ test('공유 라이브러리에서 한국어와 검색어를 사용하고 요청
   assert.deepEqual(await pending, { kind: 'cancelled' })
 })
 
-test('언어 모델이 장면 맥락을 보고 태그만 붙이며 직접 쓴 태그는 그대로 보냅니다', async (context) => {
+test('언어 모델의 태그를 줄 앞과 톤 전환 위치로 제한하고 원문을 유지합니다', async (context) => {
   const storage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true, value: { getItem: () => null, setItem() {} }
@@ -97,20 +97,33 @@ test('언어 모델이 장면 맥락을 보고 태그만 붙이며 직접 쓴 �
   const text = '아직이야… 정말 몰랐어?\n뒤로 가!'
   const instruction = '서울 표준어, 자연스러운 한국 드라마 대사 억양.'
   const delivery = { scene: '한밤중 승강장', voiceDescription: '중년 남성', nextDialogue: '연우: 알겠습니다.' }
+  let plan = [
+    { tag: '[calm] [nervous]' },
+    { tag: '[quietly]' },
+    { tag: '[slowly]', before: '아직이야' },
+    { tag: '[firmly] [loudly]', before: '정말 몰랐어?' },
+    { tag: '[urgently]', before: '뒤로 가!' }
+  ]
   const fetch = context.mock.method(globalThis, 'fetch', async (_url, init) => {
     const { messages } = JSON.parse(init.body)
     assert.deepEqual(JSON.parse(messages[1].content), {
       instruction, dialogue: text, scene: delivery.scene, voice: delivery.voiceDescription, nextDialogue: delivery.nextDialogue
     })
     return new Response(JSON.stringify({
-      choices: [{ message: { content: '[calm] [standard Seoul Korean accent]' } }]
+      choices: [{ message: { content: JSON.stringify(plan) } }]
     }))
   })
   assert.equal(await directElevenLabsDelivery(text, instruction, delivery),
-    `[calm] [standard Seoul Korean accent] ${text}`)
+    '[calm] 아직이야… [firmly] 정말 몰랐어?\n뒤로 가!')
+  plan = []
+  assert.equal(await directElevenLabsDelivery(text, instruction, delivery), text)
+  plan = [{ tag: '[calm]' }, { tag: '[firmly]', before: '모르는 대사' }]
+  assert.equal(await directElevenLabsDelivery(text, instruction, delivery), `[calm] ${text}`)
   const explicit = '[whispers] [Sighs] [calm] [firmly] [slowly]'
-  assert.equal(await directElevenLabsDelivery(text, `조용하게 ${explicit}`, delivery), `${explicit} ${text}`)
-  assert.equal(fetch.mock.callCount(), 1)
+  assert.equal(await directElevenLabsDelivery(text, `조용하게 ${explicit}`, delivery), `[whispers] ${text}`)
+  assert.equal(await directElevenLabsDelivery('[calm] [slowly] 여기야. [firmly] [angrily] 들어와. [softly] 앉아.'),
+    '[calm] 여기야. [firmly] 들어와. 앉아.')
+  assert.equal(fetch.mock.callCount(), 3)
 })
 
 test('한국어 음색 추천에서 기존에 선택한 목소리와 다른 자동 캐스팅을 사용합니다', () => {

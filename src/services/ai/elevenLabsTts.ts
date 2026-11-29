@@ -47,7 +47,7 @@ export function explicitElevenLabsTags(instruction = '') {
 const deliveryTags = [
   [/서울.*(?:말투|억양|표준어)|(?:표준어|억양).*서울|standard seoul/i, 'standard Seoul Korean accent'],
   [/자연스러|natural drama/i, 'natural conversational delivery'],
-  [/속삭|whisper/i, 'whispers'],
+  [/속삭|whisper/i, 'whispering'],
   [/불안|초조|anxious|nervous/i, 'anxiously'],
   [/단호|firm/i, 'firmly'],
   [/침착|차분|calm/i, 'calmly'],
@@ -58,10 +58,10 @@ const deliveryTags = [
 ] as const
 
 export function elevenLabsTaggedText(text: string, instruction = ''): string {
-  const explicit = explicitElevenLabsTags(instruction)
-  const tags = explicit.length ? explicit : deliveryTags.filter(([pattern]) => pattern.test(instruction))
-    .slice(0, 3).map(([, tag]) => `[${tag}]`)
-  return tags.length ? `${tags.join(' ')} ${text}` : text
+  const explicit = explicitElevenLabsTags(instruction)[0]
+  const inferred = deliveryTags.find(([pattern]) => pattern.test(instruction))?.[1]
+  const tag = explicit || (inferred && `[${inferred}]`)
+  return tag ? `${tag} ${text}` : text
 }
 
 export interface ElevenLabsSpeechRequest {
