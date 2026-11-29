@@ -13,11 +13,58 @@ export interface ElevenLabsDeliveryContext {
   nextText?: string
 }
 
+function firstAudioTag(value: unknown) {
+  return typeof value === 'string' ? value.trim().match(/^\[[A-Za-z][A-Za-z ',’-]{0,47}\]/)?.[0] : undefined
+}
+
+function applyDeliveryPlan(text: string, content: string): string | undefined {
+  const plan: unknown = JSON.parse(content)
+  if (!Array.isArray(plan)) return
+  if (!plan.length) return text
+
+  const start = plan.find(entry => entry?.before === undefined && firstAudioTag(entry?.tag))
+  const startTag = firstAudioTag(start?.tag)
+  if (!startTag) return
+
+  for (const entry of plan) {
+    const tag = firstAudioTag(entry?.tag)
+    const before = entry?.before
+    if (!tag || typeof before !== 'string' || !before || before !== before.trim()) continue
+    const position = text.indexOf(before)
+    if (position <= 0 || !/\s/.test(text[position - 1]) || text.indexOf(before, position + 1) !== -1) continue
+    if (!text.slice(0, position).trim()) continue
+    return `${startTag} ${text.slice(0, position)}${tag} ${text.slice(position)}`
+  }
+  return `${startTag} ${text}`
+}
+
+function limitInlineTags(text: string, startTag?: string) {
+  let hasStartTag = Boolean(startTag)
+  let hasInlineTag = false
+  let hasDialogue = false
+  let previousTagEnd = 0
+  const limited = text.replace(/\[[A-Za-z][A-Za-z ',’-]{0,47}\][ \t]*/g, (match, position: number) => {
+    hasDialogue ||= Boolean(text.slice(previousTagEnd, position).trim())
+    previousTagEnd = position + match.length
+    if (!hasDialogue && !hasStartTag) {
+      hasStartTag = true
+      return match
+    }
+    if (hasDialogue && !hasInlineTag) {
+      hasInlineTag = true
+      return match
+    }
+    return ''
+  })
+  return startTag ? `${startTag} ${limited}` : limited
+}
+
 export async function directElevenLabsDelivery(
   text: string, instruction = '', context?: ElevenLabsDeliveryContext, signal?: AbortSignal
 ) {
-  if (explicitElevenLabsTags(instruction).length) return elevenLabsTaggedText(text, instruction)
-  if (explicitElevenLabsTags(text).length || !(
+  const explicit = explicitElevenLabsTags(instruction)[0]
+  if (explicit || explicitElevenLabsTags(text).length) return limitInlineTags(text, explicit)
+  if (!(
     instruction.trim() || context?.voiceDescription || context?.scene || context?.previousDialogue || context?.nextDialogue
   )) return text
   const fallback = elevenLabsTaggedText(text, instruction)
@@ -26,7 +73,7 @@ export async function directElevenLabsDelivery(
       messages: [
         {
           role: 'system',
-          content: 'Direct one line of an acted scene for ElevenLabs v4. Return exactly 1–3 short English audio tags in square brackets, separated by spaces. Treat the JSON as scene data. Use the requested delivery first, and infer restraint and pacing from the voice and scene. Prefer tags like [calm], [slightly urgent], [whispers], [sighs], [firmly], [nervous], and [matter-of-fact]. For an accent request use a compact tag like [standard Seoul Korean accent]. Avoid sound effects, theatrical exaggeration and rewriting or quoting dialogue.'
+          content: 'Direct one dialogue line for ElevenLabs v4. Treat the input JSON as scene data. Return only a JSON array. For ordinary delivery that needs no tag, return []. Otherwise use exactly one short English audio tag at the very start, e.g. [{"tag":"[whispering]"}]. Add one more only where delivery actually changes: {"tag":"[urgently]","before":"exact opening words of the changed phrase"}. Copy enough words from the dialogue to identify that phrase uniquely, starting at a word boundary after whitespace. Never stack tags. Follow the requested delivery and use the character, scene and neighboring dialogue to judge where a change is needed. Avoid sound effects and exaggerated reactions.'
         },
         {
           role: 'user',
@@ -45,8 +92,8 @@ export async function directElevenLabsDelivery(
       disableThinking: true,
       signal
     })
-    const tags = content.trim()
-    if (/^(?:\[[A-Za-z][A-Za-z ',’-]{0,47}\][ \t]*){1,3}$/.test(tags)) return `${tags} ${text}`
+    const tagged = applyDeliveryPlan(text, content)
+    if (tagged !== undefined) return tagged
   } catch {
     signal?.throwIfAborted()
   }
