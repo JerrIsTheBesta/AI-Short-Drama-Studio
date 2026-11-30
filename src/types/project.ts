@@ -105,6 +105,7 @@ export interface Shot {
   purpose?: string
   /** 원경, 풀 샷, 미디엄 샷, 클로즈업, 익스트림 클로즈업 등 샷 크기. */
   shotSize?: string
+  angle?: string
   /** 배경 기준점을 중심으로 한 위치와 방향. 화면 좌우의 절대 좌표는 쓰지 않는다. */
   blocking?: string
   /** 시선과 몸이 향하는 방향. */

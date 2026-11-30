@@ -2766,6 +2766,7 @@ export default {
     "subjectsAdded": "캐릭터 {characters}명과 소품 {props}개를 캔버스에 추가했어요.",
     "scenesAdded": "장면 {count}개를 캔버스에 추가했어요.",
     "partialShotsAdded": "스토리보드 그룹을 캔버스에 추가했어요({current}/{total}, 샷 {count}개).",
+    "coverageInsert": "인서트",
     "coverageBatches": "대본을 {count}개 구간으로 나눠 단일 컷 스토리보드를 작성하는 중입니다.",
     "dialogueRecovered": "대사 {count}줄을 자동으로 복구했습니다. 표시된 샷을 확인해 주세요. ({ids})",
     "dialogueCheckSkipped": "화자가 표시된 대사를 찾지 못해 대사 검증을 건너뛰었습니다.",

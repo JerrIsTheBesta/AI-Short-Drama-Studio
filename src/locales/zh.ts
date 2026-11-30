@@ -2491,6 +2491,7 @@ export default {
     "subjectsAdded": "✓ 人物已上画布（{characters} 个，道具 {props} 个），本步完成",
     "scenesAdded": "✓ 场景已上画布（{count} 个），本步完成",
     "partialShotsAdded": "✓ 分镜小组 {current}/{total} 已上画布（累计 {count} 镜）",
+    "coverageInsert": "插入镜头",
     "coverageBatches": "正在按 {count} 个段落为剧本编排单镜头分镜。",
     "dialogueRecovered": "已自动补回 {count} 行台词。请检查标记的分镜。（{ids}）",
     "dialogueCheckSkipped": "未找到标注说话人的台词，已跳过台词检查。",

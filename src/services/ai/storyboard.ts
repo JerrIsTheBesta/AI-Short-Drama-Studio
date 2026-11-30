@@ -1,7 +1,7 @@
 import { DIALOGUE_LANGUAGES, dialogueLanguage, dialogueLanguagePrompt, type DialogueLanguage } from '@/utils/dialogueLanguage'
 import type { VideoCutProfile } from './capabilities/video'
 import { SPLIT_RULES, coverageRules } from './storyboardSplitRules'
-import { splitStoryboardDuration, storyboardDurationInstruction } from './storyboardDuration'
+import { splitShotByCoverage, splitStoryboardDuration, storyboardDurationInstruction } from './storyboardDuration'
 /**
  * 스토리보드 생성 서비스
  *
@@ -321,6 +321,7 @@ export interface StoryboardShot {
   sceneId?: string
   purpose?: string
   shotSize?: string
+  angle?: string
   blocking?: string
   eyeline?: string
   continuity?: string
@@ -685,6 +686,7 @@ async function repairStoryboardOnce(
     keywords: input.keywords,
     allowedShotDurations: input.allowedShotDurations,
     cutProfile: input.cutProfile,
+    dialogueLanguage: input.dialogueLanguage,
     maxShotDuration: input.maxShotDuration
   })
 }
@@ -979,7 +981,7 @@ function coverageBatchMessages(input: StoryboardInput, profile: VideoCutProfile,
   subjectNames: string[], sceneNames: string[], directives: string, estimate: number): LLMMessage[] {
   const ledger = batch.ledger || []
   const dialogue = ledger.length
-    ? 'Assign every dialogue ledger ID exactly once, in order. Put IDs in lines and do not rewrite their dialogue. For silent shots use []. Preserve any explicit unnumbered narration in voiceover.'
+    ? 'Use the existing IDs in the Dialogue ledger exactly as written. IDs are global across excerpts and may start above D1. Never renumber them. Assign each listed ID exactly once, in source order, in lines. For silent shots use []. Preserve only explicit unnumbered narration in voiceover. Before returning JSON, check every listed ID appears once.'
     : 'Copy original dialogue or narration verbatim into voiceover, including any explicit speaker labels.'
   return [
     {
@@ -989,10 +991,10 @@ You are the cutting editor for this excerpt. Preserve the screenplay's character
 ${coverageRules(profile)}
 Aim for about ${estimate} shots. Add the shots needed for the script.
 ${dialogue}
-Write natural Korean titles and sound descriptions. Write the visualPrompt as an English still and videoPrompt as two to five English timed beats from zero through the shot duration. Use the same framing and angle across the beats and describe visible action, movement, and eyelines.
+Write natural Korean titles in 해요체 and sound descriptions. Give each shot continuity as opening state → visible change → ending state. Name the visible speaker by their source name. Write the visualPrompt as an English still and videoPrompt as two to five English timed beats from zero through the shot duration. Use the same framing and angle across the beats and describe visible action, movement, and eyelines.
 ${DIRECTOR_TIMELINE_SPEC}
 ${SYSTEM_CUE_RULES}
-Return JSON only: {"shots":[{"title":"short Korean title","shotSize":"wide|medium|close-up|over-the-shoulder|insert","angle":"eye-level|profile|low|high|behind","visualPrompt":"still-frame prompt","videoPrompt":"timed motion prompt","duration":3,"audioDescription":"physical sound","lines":["D1"],"voiceover":"","audioMode":"h3-dialogue|tts|none","cameraMovement":"push|pull|pan|tilt|static|orbit","subjectNames":["source name"],"sceneName":"established location"}]}`
+Return JSON only: {"shots":[{"title":"short Korean title","shotSize":"wide|medium|close-up|over-the-shoulder|insert","angle":"eye-level|profile|low|high|behind","continuity":"opening → change → ending","propFocus":"featured prop or empty","visualPrompt":"still-frame prompt","videoPrompt":"timed motion prompt","duration":3,"audioDescription":"physical sound","lines":${JSON.stringify(ledger.length ? [ledger[0].id] : [])},"voiceover":"","audioMode":"h3-dialogue|tts|none","cameraMovement":"push|pull|pan|tilt|static|orbit","subjectNames":["source name"],"sceneName":"established location"}]}`
     },
     {
       role: 'user',
@@ -1709,7 +1711,7 @@ Return a top-level object with a nonempty scenes array. Do not nest inside data 
       if (!rows.length) throw new Error('캐릭터 추출에 실패했습니다. 대본에 캐릭터 섹션이나 대사의 화자 이름이 없고 모델도 명단을 반환하지 않았습니다.')
       const normalized = normalizeStoryboard(
         { subjects: rows, scenes: [], shots: [] },
-        { style: input.style, topic: input.topic, content: input.content, keywords: input.keywords, allowedShotDurations: input.allowedShotDurations, cutProfile: input.cutProfile, maxShotDuration: input.maxShotDuration }
+        { style: input.style, topic: input.topic, content: input.content, keywords: input.keywords, allowedShotDurations: input.allowedShotDurations, cutProfile: input.cutProfile, dialogueLanguage: input.dialogueLanguage, maxShotDuration: input.maxShotDuration }
       )
       const props = await pullRecurringProps(play, normalized.subjects ?? [])
       await input.onExtractStage?.('subjects', { subjects: normalized.subjects, props, scenes: [], shots: [] })
@@ -1766,7 +1768,7 @@ ${extractPlayForSceneStage(play)}`
       if (!rows.length) throw new Error('장면을 추출하지 못했습니다. 대본에 ‘환경과 장면’이나 ‘실내｜장소’가 없고 모델 응답에도 장소가 없습니다. 캐릭터 노드는 저장했습니다.')
       const normalized = normalizeStoryboard(
         { ...scenePart.raw, subjects: subjectPart.raw.subjects || [], scenes: rows, shots: [] },
-        { style: input.style, topic: input.topic, content: input.content, keywords: input.keywords, allowedShotDurations: input.allowedShotDurations, cutProfile: input.cutProfile, maxShotDuration: input.maxShotDuration }
+        { style: input.style, topic: input.topic, content: input.content, keywords: input.keywords, allowedShotDurations: input.allowedShotDurations, cutProfile: input.cutProfile, dialogueLanguage: input.dialogueLanguage, maxShotDuration: input.maxShotDuration }
       )
       await input.onExtractStage?.('scenes', { ...normalized, shots: [] })
       onProgress?.(`✓ 장면 ${normalized.scenes?.length || 0}개를 저장했습니다.`)
@@ -1832,7 +1834,7 @@ ${extractPlayForSceneStage(play)}`
       const shots = rows.flatMap((batch) => batch || [])
       return normalizeStoryboard(
         { ...scenePart.raw, subjects: subjectRows, scenes: sceneRows, shots },
-        { style: input.style, topic: input.topic, content: input.content, keywords: input.keywords, allowedShotDurations: input.allowedShotDurations, cutProfile: input.cutProfile, maxShotDuration: input.maxShotDuration }
+        { style: input.style, topic: input.topic, content: input.content, keywords: input.keywords, allowedShotDurations: input.allowedShotDurations, cutProfile: input.cutProfile, dialogueLanguage: input.dialogueLanguage, maxShotDuration: input.maxShotDuration }
       )
     }
     const landFinishedBatch = async (
@@ -2004,6 +2006,7 @@ ${extractPlayForSceneStage(play)}`
         keywords: input.keywords,
         allowedShotDurations: input.allowedShotDurations,
         cutProfile: input.cutProfile,
+        dialogueLanguage: input.dialogueLanguage,
         maxShotDuration: input.maxShotDuration
       }),
       { ...input, targetDurationSec: targetDurationSec || input.targetDurationSec },
@@ -2212,6 +2215,7 @@ Return valid JSON only.`
     keywords: input.keywords,
     allowedShotDurations: input.allowedShotDurations,
     cutProfile: input.cutProfile,
+    dialogueLanguage: input.dialogueLanguage,
     maxShotDuration: input.maxShotDuration
   })
 
@@ -2409,6 +2413,7 @@ async function ensureShotDuration(
       break
     }
   }
+  if (input.cutProfile?.strategy === 'coverage') return current
   const fitted = fitShotsToDuration(current.shots, target, shotDurationLimit(input))
   if (!fitted) {
     const total = totalShotDuration(current.shots)
@@ -2447,7 +2452,9 @@ async function restoreExtractedDialogue(result: StoryboardResult, input: Storybo
       if (!gap) {
         const next = ledger.slice(i + 1).find(row => byShot.has(row.id))
         const previous = ledger.slice(0, i).reverse().find(row => byShot.has(row.id))
-        const index = next ? byShot.get(next.id)! : previous ? byShot.get(previous.id)! + 1 : 0
+        const index = next
+          ? byShot.get(next.id)!
+          : previous ? byShot.get(previous.id)! + 1 : 0
         gap = { index, lines: [] }
         gaps.push(gap)
       }
@@ -2459,7 +2466,7 @@ async function restoreExtractedDialogue(result: StoryboardResult, input: Storybo
         const reply = await callLLM({
           model, temperature: 0.1, maxTokens: Math.max(1800, missing.length * 550), signal: input.signal,
           messages: [
-            { role: 'system', content: `Create one insertable shot per missing source dialogue ID. Preserve the adjacent shots. Use one camera setup, appropriate duration, and a timed English motion prompt. Return JSON only: {"shots":[{"line":"D1","title":"short title","shotSize":"CU","visualPrompt":"English still","videoPrompt":"English timed action","duration":5,"sceneName":"existing location","audioMode":"h3-dialogue|h3-voiceover|tts"}]}. Do not write dialogue text. ${input.allowedShotDurations?.join(', ') || ''}` },
+            { role: 'system', content: `Create one insertable shot per missing source dialogue ID. Preserve the adjacent shots. Use one camera setup, appropriate duration, and a timed English motion prompt. Return JSON only: {"shots":[{"line":"${missing[0]}","title":"short title","shotSize":"CU","visualPrompt":"English still","videoPrompt":"English timed action","duration":5,"sceneName":"existing location","audioMode":"h3-dialogue|h3-voiceover|tts"}]}. Do not write dialogue text. ${input.allowedShotDurations?.join(', ') || ''}` },
             { role: 'user', content: JSON.stringify(gaps.map(({ index, lines }) => ({
               lines,
               before: result.shots[index - 1]?.title,
@@ -2477,7 +2484,8 @@ async function restoreExtractedDialogue(result: StoryboardResult, input: Storybo
     for (const { index, lines } of gaps.slice().reverse()) {
       const nearby = result.shots[index - 1] || result.shots[index]
       const inserted = lines.flatMap(line => {
-        const row = rows.find(item => item?.line === line.id)
+        const row = rows.find(item => item?.line === line.id ||
+          (Array.isArray(item?.lines) && item.lines.length === 1 && item.lines[0] === line.id))
         if (attempt < 2 && (!row?.visualPrompt || !row?.videoPrompt || !Number.isFinite(Number(row.duration)))) return []
         const fallback = attempt === 2
         if (fallback) recovered.push(line.id)
@@ -2489,7 +2497,7 @@ async function restoreExtractedDialogue(result: StoryboardResult, input: Storybo
               title: `${t('canvasRunner.dialogueRecoveryTitle')} · ${line.id}`,
               shotSize: 'CU',
               visualPrompt: `Close-up on ${line.speaker} in the established location. Match the preceding lighting and wardrobe.`,
-              duration: input.allowedShotDurations?.[0] || MIN_SHOT_SEC,
+              duration: input.cutProfile?.min || input.allowedShotDurations?.[0] || MIN_SHOT_SEC,
               audioMode: 'tts',
               status: 'needs-review'
             } : row),
@@ -2565,7 +2573,7 @@ export function storyboardQualityIssues(
   const durationIssue = durationWindowIssue(totalDuration, targetDuration)
   if (durationIssue) issues.push(durationIssue)
   if (!result.h3Aesthetic || result.h3Aesthetic.length < 35) {
-    issues.push('Provide an English aesthetic description suitable for H3.')
+    issues.push(sequence ? 'Provide an English aesthetic description suitable for H3.' : 'Provide an English aesthetic description covering lighting, materials, and camera style.')
   }
   const people = (result.subjects ?? []).filter((s) => s.kind !== 'other')
   const voicedShots = result.shots.filter((shot) => (shot.voiceover || '').trim())
@@ -2732,6 +2740,7 @@ function extractSceneRows(raw: any): any[] {
 
 function shotTitle(raw: any, index: number): string {
   const explicit = String(raw?.title ?? raw?.shotTitle ?? raw?.name ?? '').trim()
+  if (explicit && raw?.status === 'needs-review') return explicit
   if (explicit && !/^(?:镜头|샷)\s*\d*$/.test(explicit)) return explicit.slice(0, 12)
 
   const source = String(raw?.purpose ?? raw?.visualPrompt ?? raw?.videoPrompt ?? '')
@@ -2814,7 +2823,8 @@ export function normalizeStoryboard(
     keywords?: string[]
     maxShotDuration?: number
     allowedShotDurations?: number[]
-  cutProfile?: VideoCutProfile
+    cutProfile?: VideoCutProfile
+    dialogueLanguage?: DialogueLanguage
   } | VisualStyle = 'cinematic'
 ): StoryboardResult {
   const options =
@@ -3017,12 +3027,16 @@ export function normalizeStoryboard(
       eyeline,
       continuity,
       propFocus,
+      ...(options.cutProfile?.strategy === 'coverage' && s?.angle ? { angle: optStr(s.angle) } : {}),
       ...(s?.status === 'needs-review' ? { status: 'needs-review' as const } : {})
     }
   })
 
   const durations = options.allowedShotDurations
-  const boundedShots = durations?.length ? shots.flatMap((shot) => splitStoryboardDuration(shot, durations)) : shots
+  const cut = options.cutProfile
+  const boundedShots = cut?.strategy === 'coverage'
+    ? shots.flatMap(shot => splitShotByCoverage(shot, cut, options.dialogueLanguage))
+    : durations?.length ? shots.flatMap(shot => splitStoryboardDuration(shot, durations)) : shots
   const boundShots = bindCastIntoShots(boundedShots, subjects)
   // 대사의 화자에 해당하는 캐릭터 카드에서 voicePrompt를 가져온다.
   // 영상 생성과 후반 더빙에 동일한 값을 전달한다.
@@ -3176,6 +3190,7 @@ export async function generateStoryboard(
       keywords: resolved.keywords,
       allowedShotDurations: resolved.allowedShotDurations,
       cutProfile: resolved.cutProfile,
+      dialogueLanguage: resolved.dialogueLanguage,
       maxShotDuration: resolved.maxShotDuration
     }
   )
@@ -3206,6 +3221,7 @@ export function storyboardToShots(
     sceneId: s.sceneId,
     purpose: s.purpose,
     shotSize: s.shotSize,
+    ...(s.angle ? { angle: s.angle } : {}),
     blocking: s.blocking,
     eyeline: s.eyeline,
     continuity: s.continuity,

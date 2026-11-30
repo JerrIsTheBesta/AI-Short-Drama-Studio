@@ -363,6 +363,7 @@ test('추출에서 빠진 대사는 구간 수리와 검토용 샷으로 원문�
   assert.deepEqual(retries, [['D2', 'D3'], ['D3']])
   assert.deepEqual(result.shots.map(shot => shot.voiceover), ['지우: 갑니다.', '지우: 기억할게요.', '지우: 꼭 돌아옵니다.'])
   assert.equal(result.shots.at(-1).status, 'needs-review')
+  assert.match(result.shots.at(-1).title, /D3$/)
   assert.match(result.dialogueNotice, /D3/)
 })
 

@@ -2474,7 +2474,8 @@ function mergeShotAssets(next: Shot[], prev: Shot[]): Shot[] {
       ttsInstruction: old.ttsInstruction,
       elevenLabsSentText: old.elevenLabsSentText,
       notes: old.notes,
-      status: old.videoAssetId ? 'video-generated' : old.imageAssetId ? 'image-generated' : shot.status
+      status: shot.status === 'needs-review' ? shot.status
+        : old.videoAssetId ? 'video-generated' : old.imageAssetId ? 'image-generated' : shot.status
     }
   })
 }
