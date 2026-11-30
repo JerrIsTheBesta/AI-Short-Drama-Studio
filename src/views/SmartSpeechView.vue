@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { dialogueLanguage } from '@/utils/dialogueLanguage'
 import { t as translate, uiPunctuation } from '@/i18n'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -721,7 +722,7 @@ async function buildDigitalHumanVideo(
     const shotId = shotIds[index]
     const text = parts[index]
     await updateFlowProgress(translate('smartSpeech.speaking', { p0: index + 1, p1: parts.length }))
-    const raw = await synthesizeClonedSpeech(text, cloned.voiceId, cloned.model, signal)
+    const raw = await synthesizeClonedSpeech(text, cloned.voiceId, cloned.model, signal, dialogueLanguage(p.settings.dialogueLanguage))
     const prepared = await toDigitalHumanWav(raw, (message) =>
       void updateFlowProgress(translate('smartSpeech.segmentProgress', { p0: index + 1, p1: parts.length, p2: message }))
     )

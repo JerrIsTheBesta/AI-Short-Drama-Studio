@@ -1,3 +1,4 @@
+import { dialogueLanguage, type DialogueLanguage } from '@/utils/dialogueLanguage'
 import { ltxLipSyncFramePrompt, ltxLipSyncPrompt, ltxLipSyncSpeaker, ltxShotPrompt, ltxShotSpeechTooFast } from '@/services/ai/ltxShotPrompt'
 import { videoDurationCapability, nearestVideoDuration } from '@/services/ai/capabilities/video'
 import { joinLipSyncWavs, LipSyncWavError } from '@/services/ai/lipSyncWav'
@@ -1012,7 +1013,7 @@ async function regenerateDigitalHumanShot(
     await project.save()
   }
   onProgress?.('복제한 음색으로 대사를 합성하는 중…')
-  const rawSpeech = await synthesizeClonedSpeech(spoken, cloned.voiceId, cloned.model, signal)
+  const rawSpeech = await synthesizeClonedSpeech(spoken, cloned.voiceId, cloned.model, signal, dialogueLanguage(p.settings.dialogueLanguage))
   const speechBlob = (await toDigitalHumanWav(rawSpeech, onProgress)).blob
   const speechAsset = await assets.add(speechBlob, 'audio', 'ai-generated', {
     filename: `내레이션_${String(shot.index + 1).padStart(2, '0')}_${Date.now().toString(36)}.wav`,
@@ -1039,6 +1040,7 @@ async function regenerateDigitalHumanShot(
       aesthetic: DIGITAL_HUMAN_AESTHETIC,
       audioDescription: DIGITAL_HUMAN_AUDIO_DESCRIPTION,
       voiceover: spoken,
+      dialogueLanguage: p.settings.dialogueLanguage,
       voiceMode: 'dialogue',
       speakerHint: DIGITAL_HUMAN_SPEAKER_HINT,
       speakerName: DIGITAL_HUMAN_SPEAKER_NAME,
@@ -1857,6 +1859,7 @@ async function compileH3NodePrompt(input: {
   aesthetic?: string
   audioDescription?: string
   voiceover?: string
+  dialogueLanguage?: DialogueLanguage
   voiceMode?: 'dialogue' | 'voiceover' | 'none'
   speakerVoice?: string
   speakerName?: string
@@ -1870,7 +1873,7 @@ async function compileH3NodePrompt(input: {
   signal?: AbortSignal
 }): Promise<string> {
   if (input.mode === 'R2VA') {
-    return optimizeH3FullReference({ source: input.source, duration: input.duration, dialogue: input.voiceover, aesthetic: input.aesthetic, signal: input.signal,
+    return optimizeH3FullReference({ source: input.source, duration: input.duration, dialogue: input.voiceover, dialogueLanguage: input.dialogueLanguage, aesthetic: input.aesthetic, signal: input.signal,
       references: (input.referenceIds || []).map((id, index) => ({ id, name: input.imageSlots[index]?.sourceName || input.imageSlots[index]?.name || `Picture ${index + 1}`, kind: input.imageSlots[index]?.kind || 'extra' })) })
   }
   const spoken = (input.voiceover || '').trim()
@@ -1880,6 +1883,7 @@ async function compileH3NodePrompt(input: {
       aesthetic: input.aesthetic,
       audioDescription: input.audioDescription,
       voiceover: spoken || undefined,
+      dialogueLanguage: input.dialogueLanguage,
       voiceMode: spoken ? input.voiceMode : input.voiceMode === 'none' ? 'none' : undefined,
       speakerVoice: input.speakerVoice,
       speakerName: input.speakerName,
@@ -1988,6 +1992,7 @@ export async function optimizeShotVideoPrompt(shot: Shot, signal?: AbortSignal, 
       aesthetic: p.script?.visualStyleOverride || p.script?.h3Aesthetic || p.script?.aesthetic,
       audioDescription: shot.audioDescription,
       voiceover: shot.voiceover || spoken,
+      dialogueLanguage: p.settings.dialogueLanguage,
       voiceMode,
       speakerVoice: resolveShotSpeakerVoice(shot, p),
       speakerName: (shot.voiceover || '').match(/^([^：:\n]{1,12})[：:]/)?.[1]?.trim(),
@@ -2071,7 +2076,7 @@ export async function generateShotAudio(shot: Shot, onProgress?: (msg: string) =
       await project.save()
     }
     onProgress?.(`‘${speaker.name}’의 음색으로 내레이션을 합성하는 중…`)
-    blob = await synthesizeClonedSpeech(text, voiceId, voiceModel, signal)
+    blob = await synthesizeClonedSpeech(text, voiceId, voiceModel, signal, dialogueLanguage(p.settings.dialogueLanguage))
   } else {
     onProgress?.('내레이션을 합성하는 중…')
     const instruction = [
@@ -2083,6 +2088,7 @@ export async function generateShotAudio(shot: Shot, onProgress?: (msg: string) =
     const result = await generateSpeech({
       text,
       voice: p.settings.ttsVoice,
+      dialogueLanguage: dialogueLanguage(p.settings.dialogueLanguage),
       instruction,
       signal
     })
@@ -2145,13 +2151,13 @@ export async function generateFreeformAudio(
       await project.save()
     }
     onProgress?.('참조 음색으로 합성하는 중…')
-    blob = await synthesizeClonedSpeech(text, voiceId, voiceModel, signal)
+    blob = await synthesizeClonedSpeech(text, voiceId, voiceModel, signal, dialogueLanguage(p.settings.dialogueLanguage))
   } else {
     onProgress?.('오디오 합성…')
     const result = await generateSpeech({
       text,
       model,
-      language: nativeTts ? undefined : 'Chinese',
+      dialogueLanguage: dialogueLanguage(p.settings.dialogueLanguage),
       signal
     })
     blob = result.blob
@@ -2257,6 +2263,7 @@ export async function runGeneratePlay(
       shotDuration: project.current.script.shotDuration,
       ...activeStoryboardDuration(),
       aspectRatio: project.current.settings.aspectRatio,
+      dialogueLanguage: project.current.settings.dialogueLanguage,
       productImages,
       keywords: project.current.script.keywords,
       targetDurationSec: resolveTargetDurationSec(project.current.script, requestTopic, requestContent),
@@ -2481,7 +2488,7 @@ export async function runExtractStoryboard(
   const keepApproved = Boolean(stage && isPlayApproved(project.current))
   // 같은 대본에서 다시 실행할 때 완료한 작업 그룹의 결과를 재사용한다.
   const durationPolicy = activeStoryboardDuration()
-  const playKey = `shot-plan-v5:${scriptPlayKey(project.current.script.content || '')}:${resolveTargetDurationSec(project.current.script) || 0}:${durationPolicy.allowedShotDurations.join(',')}`
+  const playKey = `shot-plan-v5:${dialogueLanguage(project.current.settings.dialogueLanguage)}:${scriptPlayKey(project.current.script.content || '')}:${resolveTargetDurationSec(project.current.script) || 0}:${durationPolicy.allowedShotDurations.join(',')}`
   const savedBatches = project.current.script.shotBatches
   const resumeBatches: Array<Record<string, unknown>[] | undefined> | undefined =
     savedBatches?.playKey === playKey
@@ -2557,6 +2564,7 @@ export async function runExtractStoryboard(
       shotDuration: project.current.script.shotDuration,
       ...durationPolicy,
       aspectRatio: project.current.settings.aspectRatio,
+      dialogueLanguage: project.current.settings.dialogueLanguage,
       productImages,
       keywords: project.current.script.keywords,
       targetDurationSec: resolveTargetDurationSec(project.current.script),
@@ -3132,6 +3140,7 @@ export async function optimizeFreeformVideoPrompt(nodeId: string, signal?: Abort
       mode: normalizeH3GenMode(node.data.h3GenMode) === 'fl2va' ? 'FL2VA' : 'R2VA',
       aesthetic: p.script?.visualStyleOverride || p.script?.h3Aesthetic || p.script?.aesthetic,
       sceneName: sceneSlot?.name,
+      dialogueLanguage: p.settings.dialogueLanguage,
       signal
     })
   } else {

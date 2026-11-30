@@ -1,3 +1,4 @@
+import { dialogueLanguagePrompt, type DialogueLanguage } from '@/utils/dialogueLanguage'
 import { splitStoryboardDuration, storyboardDurationInstruction } from './storyboardDuration'
 /**
  * 스토리보드 생성 서비스
@@ -50,6 +51,7 @@ import {
 } from '@/utils/scriptMarkdown'
 
 export interface StoryboardInput {
+  dialogueLanguage?: DialogueLanguage
   topic: string
   content: string
   style: VisualStyle
@@ -656,7 +658,7 @@ async function repairStoryboardOnce(
     messages: [
       {
         role: 'system',
-          content: `${importedDirectorPrefix()}You are the supervising editor for the short film. The previous JSON failed review. Re-extract it and fix all listed issues before returning it.${durationBlock} ${input.allowedShotDurations?.length ? storyboardDurationInstruction(input.allowedShotDurations) : ''} Do not add products, characters, numbers, or facts the user did not mention. Restore only processes already shown or clearly implied within this request. Do not write consequences beyond its boundary.\n${extractHint}\n${NARRATIVE_CONTINUITY_RULES}\n${SPEAKER_STAGING_RULES}\nWhen a major event has been compressed away or adjacent shots do not connect, split, insert, or reorder shots near the gap to show the missing process and reactions within the episode. Keep unrelated shots and the user's suspenseful stopping point. Each added shot needs continuity in the form of a specific preceding ending → visible change → specific state for the next shot.\nUse a distinct 3–8-character title per shot, never a generic "Shot". Divide original text by meaning across voiceover. Default to h3-dialogue and use h3-voiceover only for explicit narration. Keep 2–4 consecutive short lines of one intent together in a 7–10-second shot where possible. Reserve a single line for short reactions or transitions. Do not exceed duration*4 characters. Use "Character name: line" for speaker identification; H3 removes the prefix.\nChoose framing based on action, spatial relations, setting, and emotion. Use close framing when the expression matters and the environment can be omitted. Use medium or group framing for handoffs, arguments, questions and answers, interpersonal distance, environmental pressure, or group reactions. Do not make every speaker a close-up; identify the one speaker and others' reactions.\nWrite user-facing titles, descriptions, and newly authored dialogue in Korean (한국어). Write visualPrompt, videoPrompt, and h3Aesthetic in English for generation. Preserve supplied lines and explicitly requested Korean on-screen text. Make visualPrompt a visible still frame with setting, clothing, and light, and keep it distinct from videoPrompt. h3Aesthetic covers material, lighting, color, and cinematography, without tag lists.\n${videoPerformanceSpec(getVideoPromptStyle())}\nReturn one complete, valid JSON object.`
+          content: `${importedDirectorPrefix()}${dialogueLanguagePrompt(input.dialogueLanguage)}\nYou are the supervising editor for the short film. The previous JSON failed review. Re-extract it and fix all listed issues before returning it.${durationBlock} ${input.allowedShotDurations?.length ? storyboardDurationInstruction(input.allowedShotDurations) : ''} Do not add products, characters, numbers, or facts the user did not mention. Restore only processes already shown or clearly implied within this request. Do not write consequences beyond its boundary.\n${extractHint}\n${NARRATIVE_CONTINUITY_RULES}\n${SPEAKER_STAGING_RULES}\nWhen a major event has been compressed away or adjacent shots do not connect, split, insert, or reorder shots near the gap to show the missing process and reactions within the episode. Keep unrelated shots and the user's suspenseful stopping point. Each added shot needs continuity in the form of a specific preceding ending → visible change → specific state for the next shot.\nUse a distinct 3–8-character title per shot, never a generic "Shot". Divide original text by meaning across voiceover. Default to h3-dialogue and use h3-voiceover only for explicit narration. Keep 2–4 consecutive short lines of one intent together in a 7–10-second shot where possible. Reserve a single line for short reactions or transitions. Do not exceed duration*4 characters. Use "Character name: line" for speaker identification; H3 removes the prefix.\nChoose framing based on action, spatial relations, setting, and emotion. Use close framing when the expression matters and the environment can be omitted. Use medium or group framing for handoffs, arguments, questions and answers, interpersonal distance, environmental pressure, or group reactions. Do not make every speaker a close-up; identify the one speaker and others' reactions.\nWrite user-facing titles and descriptions in Korean (한국어). Write visualPrompt, videoPrompt, and h3Aesthetic in English for generation. Preserve supplied lines and explicitly requested Korean on-screen text. Make visualPrompt a visible still frame with setting, clothing, and light, and keep it distinct from videoPrompt. h3Aesthetic covers material, lighting, color, and cinematography, without tag lists.\n${videoPerformanceSpec(getVideoPromptStyle())}\nReturn one complete, valid JSON object.`
       },
       {
         role: 'user',
@@ -975,7 +977,8 @@ async function generateShotWorkBatch(
       messages: [
         {
           role: 'system',
-          content: `${importedDirectorPrefix()}${verbatimSplitRule(input.verbatim)}You are the film storyboard team for this excerpt only. Break it into 1–${limit} consecutive filmable shots. Never exceed ${limit} shots.${budgetLine}
+          content: `${importedDirectorPrefix()}${verbatimSplitRule(input.verbatim)}${dialogueLanguagePrompt(input.dialogueLanguage)}
+You are the film storyboard team for this excerpt only. Break it into 1–${limit} consecutive filmable shots. Never exceed ${limit} shots.${budgetLine}
 
 Give each shot a visible opening state, trigger, action, reaction, camera motivation and final frame. Use static framing only when motivated. Preserve the excerpt's actions and verbatim dialogue. Put speaker and original line in voiceover. Use h3-voiceover for explicitly off-screen narration, h3-dialogue for on-screen delivery, and an empty line with none when silent.
 ${SHORT_DRAMA_SHOT_RULES}
@@ -1297,7 +1300,8 @@ Dialogue: 아펑: 먼저 다 먹자. 심은 남겨 두고.`
 
   const response = await callLLM({
     messages: [
-      { role: 'system', content: film ? filmSystem : shortSystem },
+      { role: 'system', content: `${film ? filmSystem : shortSystem}
+${dialogueLanguagePrompt(input.dialogueLanguage)}` },
       {
         role: 'user',
         content: `Existing characters: ${subjectNames.join(', ') || '(none)'}
@@ -1353,7 +1357,8 @@ async function expandOneShot(
       messages: [
         {
           role: 'system',
-          content: `${importedDirectorPrefix()}Expand only this shot note into canvas fields. Preserve the story, duration and intended visual action. Copy the exact dialogue into voiceover, with h3-voiceover only for explicit off-screen delivery. Describe the action and staging in two to five timed beats, including each current actor, original speaker, nonverbal reactions, orientation, depth, eyeline and motivated camera motion. Foreground listeners may turn sideways or look back toward a speaker. Avoid posed frontal groups.
+          content: `${importedDirectorPrefix()}${dialogueLanguagePrompt(input.dialogueLanguage)}
+Expand only this shot note into canvas fields. Preserve the story, duration and intended visual action. Copy the exact dialogue into voiceover, with h3-voiceover only for explicit off-screen delivery. Describe the action and staging in two to five timed beats, including each current actor, original speaker, nonverbal reactions, orientation, depth, eyeline and motivated camera motion. Foreground listeners may turn sideways or look back toward a speaker. Avoid posed frontal groups.
 ${DIRECTOR_TIMELINE_SPEC}
 ${film ? 'Use only beats in the source. Describe montage as visible action. Preserve explicit visual exclusions. Show kindness through ordinary actions.' : ''}
 Write user-facing descriptions in natural Korean and generation prompts in English. Return one JSON object: {"title":"short Korean title","purpose":"dramatic function","shotSize":"framing","blocking":"each character's position, depth and orientation","eyeline":"where each character looks","continuity":"prior ending → this visible change → next opening","propFocus":"prop or none","visualPrompt":"English still prompt","videoPrompt":"English time-coded direction from zero to end","audioDescription":"physical sound","voiceover":"speaker: verbatim line or empty","audioMode":"h3-dialogue|h3-voiceover|tts|none","speakerHint":"voice and mood","duration":6,"cameraMovement":"push|pull|pan|tilt|static|orbit","subjectNames":["source name"],"sceneName":"source location"}`
@@ -1958,7 +1963,7 @@ ${stylePriority}
 ${productNote}
 
 Match every character, location, and scene to the script. Copy original dialogue into voiceover as “Character name: line.” Do not replace lines with older-character narration or silence. Keep 2–4 consecutive short lines by one character with the same intent in a shot when possible. Write the visible still in English as visualPrompt. Write videoPrompt in English from zero through the ending in 2–5 actual beats. For each beat describe the starting state, perception, action, speaker and original words, others’ blocking and reactions, emotional changes, and camera motion and endpoint. Avoid equal divisions and generic expressions. Frame speaking from action, spacing, and emotion: use close framing for an important expression and medium or group framing for relationships and surroundings. Do not repeat visualPrompt. Write titles and user-facing descriptions in Korean (한국어). Return JSON directly.`
-    : `Use the screenwriting guide to break the brief into filmable shots. Write speakable narration in Korean (한국어). Write model-facing imagery in clear natural English, without disconnected prompt keywords.${budgetLine}
+    : `Use the screenwriting guide to break the brief into filmable shots. Write speakable narration. Write model-facing imagery in clear natural English, without disconnected prompt keywords.${budgetLine}
 
 Preserve the source facts. Do not add prices, specifications, efficacy, relationships, brand promises, or plot outcomes absent from the source. Keep numbers and proper nouns verbatim. Use visible action to bridge missing detail instead of inventing facts.
 
@@ -2004,6 +2009,7 @@ ${productNote}
 ${stylePriority}
 ${extractSystemExtra}
 
+${dialogueLanguagePrompt(input.dialogueLanguage)}
 Output languages: write titles and user-facing descriptions in Korean (한국어). Write h3Aesthetic, visualPrompt, and videoPrompt in English for the generation models. Keep title text requested in Korean and original dialogue verbatim.
 ${videoPerformanceSpec(getVideoPromptStyle())}
 
@@ -3103,7 +3109,7 @@ async function fillPlayBibleIfThin(
       messages: [
         {
           role: 'system',
-          content: `You are a screenwriter. Fill the listed gaps in the draft's story engine, setting, or dialogue. You may add character profiles, the central conflict, scenes with the opponent or family, and speakable on-screen dialogue in the format **캐릭터 이름：**「대사 원문」. Preserve existing scenes that work. Restore omitted conflict and key people when the draft contains only a climax. Add spoken exchanges for recognition, confrontation, and questions or answers when the draft is silent. Do not merely add a name to the background or replace on-screen dialogue with older-character narration. Write the script and new lines in Korean (한국어).${PLAY_MARKDOWN_SPEC}\nReturn JSON only: {"playMarkdown":"..."}`
+          content: `You are a screenwriter. Fill the listed gaps in the draft's story engine, setting, or dialogue. You may add character profiles, the central conflict, scenes with the opponent or family, and speakable on-screen dialogue in the format **캐릭터 이름：**「대사 원문」. Preserve existing scenes that work. Restore omitted conflict and key people when the draft contains only a climax. Add spoken exchanges for recognition, confrontation, and questions or answers when the draft is silent. Do not merely add a name to the background or replace on-screen dialogue with older-character narration. ${dialogueLanguagePrompt(input.dialogueLanguage)}${PLAY_MARKDOWN_SPEC}\nReturn JSON only: {"playMarkdown":"..."}`
         },
         {
           role: 'user',
@@ -3237,7 +3243,7 @@ async function ensurePlayNarrativeContinuity(
       messages: [
         {
           role: 'system',
-          content: `You are a screenwriter. Repair only the identified narrative discontinuities. Preserve user facts, character relationships, important dialogue, visual style, and scenes that already work.${NARRATIVE_CONTINUITY_RULES}\nAdd, split, or reorder nearby scenes as needed to give central events enough visible action and runtime. Do not skip an important process with a single narration line. Keep or complete the story background, characters, environments, and filming principles. Write the script and new dialogue in Korean (한국어), keeping existing important lines verbatim. Do not use a four-cell narration, image, and duration table. Return JSON only: {"playMarkdown":"..."}.`
+          content: `You are a screenwriter. Repair only the identified narrative discontinuities. Preserve user facts, character relationships, important dialogue, visual style, and scenes that already work.${NARRATIVE_CONTINUITY_RULES}\nAdd, split, or reorder nearby scenes as needed to give central events enough visible action and runtime. Do not skip an important process with a single narration line. Keep or complete the story background, characters, environments, and filming principles. ${dialogueLanguagePrompt(input.dialogueLanguage)} Do not use a four-cell narration, image, and duration table. Return JSON only: {"playMarkdown":"..."}.`
         },
         {
           role: 'user',
@@ -3264,7 +3270,7 @@ async function ensurePlayNarrativeContinuity(
 // 한국어 대본의 구조, 장면·캐릭터 요건과 작성 규칙.
 const PLAY_MARKDOWN_SPEC = `Write playMarkdown as a complete script that can be filmed and broken into shots. Do not compress it into a table of narration, visuals, sound, and duration. Later extraction reads the script to identify characters, locations, and shots, so include the background, character profiles, and environments in the text.
 
-Write the title, headings, descriptions, and dialogue in Korean (한국어). Use the structural labels shown below. Write as many scenes as the story needs. A short film can be compressed without dropping the opponent, key family members, or central conflict. Do not reduce an adaptation of folklore or intellectual property to a clip from its climax. Cover all scenes needed for a film chapter.
+Write the title, headings, and descriptions in Korean (한국어). Use the structural labels shown below. Write as many scenes as the story needs. A short film can be compressed without dropping the opponent, key family members, or central conflict. Do not reduce an adaptation of folklore or intellectual property to a clip from its climax. Cover all scenes needed for a film chapter.
 
 # 제목
 > 유형: …　시간: 시대/계절/낮밤　장소: 도시와 구체적인 구역　권장 길이: …
@@ -3362,7 +3368,8 @@ async function realGeneratePlay(input: StoryboardInput): Promise<{ result: PlayD
         role: 'system',
         content: `${importedDirectorPrefix()}Write the screenplay from the user request and supplied material. Output only the Markdown script, without JSON, explanation, or QA notes.
 ${SHORT_DRAMA_WRITING_RULES}
-Write in natural Korean. Start with the title, premise, characters, and settings, followed by scenes. Use "## 장면 N | 제목" and "**인물명:**" for dialogue. Preserve supplied dialogue verbatim.
+${dialogueLanguagePrompt(input.dialogueLanguage)}
+Start with the title, premise, characters, and settings, followed by scenes. Use "## 장면 N | 제목" and "**인물명:**" for dialogue. Preserve supplied dialogue verbatim.
 Honor the requested duration. Write speakable dialogue where characters interact. Do not invent prices or product claims.
 ${scriptReferenceBrief(useSettingsStore().config.scriptReferenceType, input.topic, input.content, input.continueHint, ...(input.keywords || []))}`
       },

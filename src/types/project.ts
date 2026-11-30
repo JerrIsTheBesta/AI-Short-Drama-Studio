@@ -9,6 +9,7 @@
  * - settings: 해상도, 프레임률, 전환, 자막 등 프로젝트 설정
  */
 
+import type { DialogueLanguage } from '@/utils/dialogueLanguage'
 import type { CanvasGraph, H3VideoGenMode } from './canvas'
 
 export type ID = string
@@ -331,6 +332,7 @@ export interface CaptionStyle {
 
 /** 프로젝트 설정. */
 export interface ProjectSettings {
+  dialogueLanguage?: DialogueLanguage
   aspectRatio: AspectRatio
   width: number
   height: number

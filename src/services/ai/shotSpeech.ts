@@ -1,3 +1,4 @@
+import { dialogueLanguage } from '@/utils/dialogueLanguage'
 import type { Project, Shot, Subject } from '@/types'
 import { OPENAI_TTS_VOICES, recommendOpenAiVoice } from './openAiTts'
 
@@ -44,6 +45,7 @@ export function elevenLabsShotSpeech(shot: Shot, project: Project, subject?: Sub
   const scene = project.scenes?.find(({ id }) => id === shot.sceneId)
   return {
     text: clean(shot),
+    dialogueLanguage: dialogueLanguage(project.settings?.dialogueLanguage),
     voice: speaker?.elevenLabsVoiceId,
     speakerId: speaker?.id,
     instruction: shot.ttsInstruction,
@@ -65,6 +67,7 @@ export function openAiShotSpeech(shot: Shot, project: Project, matchShotDuration
   const configured = speaker?.openAiTtsVoice
   return {
     text,
+    dialogueLanguage: dialogueLanguage(project.settings?.dialogueLanguage),
     voice: configured && OPENAI_TTS_VOICES.includes(configured)
       ? configured
       : recommendOpenAiVoice(speaker ? speaker.voicePrompt : tag) || project.settings.ttsVoice,

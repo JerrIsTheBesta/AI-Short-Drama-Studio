@@ -122,6 +122,7 @@ async function generate() {
         shotDuration: project.current.script.shotDuration,
         ...activeStoryboardDuration(),
         aspectRatio: project.current.settings.aspectRatio,
+        dialogueLanguage: project.current.settings.dialogueLanguage,
         keywords: project.current.script.keywords,
         targetDurationSec: project.current.script.targetDurationSec || undefined,
         productImages

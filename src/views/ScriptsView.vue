@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { dialogueLanguagePrompt } from '@/utils/dialogueLanguage'
 import { runEnterShortcut } from '@/utils/enterShortcut'
 import { confirmAction } from '@/utils/confirmAction'
 import { t as translate, uiPunctuation } from '@/i18n'
@@ -502,7 +503,7 @@ async function writePlannedEpisode() {
   try {
     const resp = await callLLM({ model: llmModel.value, disableThinking: true, temperature: 0.6, useProviderOutputLimit: true, timeoutMs: 300_000, signal: controller.signal,
       messages: [
-        { role: 'system', content: `${importedDirectorPrefix()}${SHORT_DRAMA_WRITING_RULES}\nWrite the complete requested episode in natural Korean. Follow the approved outline and completed episodes. Carry forward relationships, time, location, props and unresolved conflicts. Preserve supplied dialogue and visible text unless the user requests changes. Edit only this episode.\n${SCREENPLAY_FORMAT_RULES}\n${scriptReferenceBrief(settings.config.scriptReferenceType, plan.brief, plan.outline, episode.summary)}` },
+        { role: 'system', content: `${importedDirectorPrefix()}${SHORT_DRAMA_WRITING_RULES}\nWrite the complete requested episode. ${dialogueLanguagePrompt(project.current?.settings.dialogueLanguage)} Follow the approved outline and completed episodes. Carry forward relationships, time, location, props and unresolved conflicts. Preserve supplied dialogue and visible text unless the user requests changes. Edit only this episode.\n${SCREENPLAY_FORMAT_RULES}\n${scriptReferenceBrief(settings.config.scriptReferenceType, plan.brief, plan.outline, episode.summary)}` },
         { role: 'user', content: `Writing brief: ${plan.brief}\nApproved outline: ${plan.outline}\nFull episode directory: ${JSON.stringify(plan.episodes)}\nCompleted episodes${prior.length > 30000 ? ' (recent excerpt; refer to the outline for earlier episodes)' : ''}：\n${prior.slice(-30000) || '(first episode)'}\nEpisode to write: ${index + 1} · ${episode.title}\nEpisode goal: ${episode.summary}\n${existing ? `Existing episode to replace: \n${existing}` : ''}` }
       ] })
     assertScriptCompletion(resp)
@@ -719,7 +720,7 @@ async function writeCurrentEpisode() {
         {
           role: 'system',
           content:
-            `${importedDirectorPrefix()}${SHORT_DRAMA_WRITING_RULES}\nWrite only the requested episode script in natural Korean. Preserve supplied dialogue unless the user asks to revise it. Omit commentary and introductory notes.\n${SCREENPLAY_FORMAT_RULES}\n${scriptReferenceBrief(settings.config.scriptReferenceType, activeDoc.value?.title, draft.value.title, existing, hint)}`
+            `${importedDirectorPrefix()}${SHORT_DRAMA_WRITING_RULES}\nWrite only the requested episode script. ${dialogueLanguagePrompt(project.current?.settings.dialogueLanguage)} Preserve supplied dialogue unless the user asks to revise it. Omit commentary and introductory notes.\n${SCREENPLAY_FORMAT_RULES}\n${scriptReferenceBrief(settings.config.scriptReferenceType, activeDoc.value?.title, draft.value.title, existing, hint)}`
         },
         {
           role: 'user',

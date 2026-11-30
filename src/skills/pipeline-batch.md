@@ -47,4 +47,4 @@ Stop after writing the script. Tell the user in Korean (한국어) that the comp
 - Draw the third shot: generate that image only, and fill its missing panel first if needed.
 - Generate the third shot video: generate that video only.
 
-Report briefly and concretely in Korean (한국어). Write prompts sent to generation models in English, preserving Korean dialogue or explicitly requested Korean on-screen text.
+Report briefly and concretely in Korean (한국어). Write prompts sent to generation models in English, preserving source dialogue or explicitly requested Korean on-screen text.

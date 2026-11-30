@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { dialogueLanguage } from '@/utils/dialogueLanguage'
 import { confirmAction } from '@/utils/confirmAction'
 import { isElevenLabsTts } from '@/services/ai/elevenLabsTts'
 import { t as translate } from '@/i18n'
@@ -243,7 +244,7 @@ async function generateLine(shotId: string, batchSignal?: AbortSignal) {
     const speech = elevenLabs.value && current
       ? { ...elevenLabsShotSpeech(shot, current), subjects: current.subjects }
       : openAi.value && project.current ? openAiShotSpeech(shot, project.current) : { text, voice: ttsVoice.value }
-    const result = await generateSpeech({ ...speech, signal })
+    const result = await generateSpeech({ ...speech, dialogueLanguage: dialogueLanguage(current?.settings.dialogueLanguage), signal })
     signal?.throwIfAborted()
     if (project.current?.id !== current?.id) return false
     await saveVoiceover(shot, result.blob, result.mimeType, text, result.elevenLabsRequest?.text)

@@ -1,3 +1,4 @@
+import { DIALOGUE_LANGUAGES, type DialogueLanguage } from '@/utils/dialogueLanguage'
 /** Bailian TTS 주소와 API 키를 사용한 Qwen3-TTS 음성 복제 및 비실시간 합성 */
 import { t as translate } from '@/i18n'
 import { getTtsConfig } from './runtime'
@@ -115,11 +116,19 @@ export async function synthesizeClonedSpeech(
   text: string,
   voiceId: string,
   model = CLONE_MODEL,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  language?: DialogueLanguage
 ): Promise<Blob> {
   const data = await request(
     '/services/aigc/multimodal-generation/generation',
-    { model, input: { text: normalizeForSpeech(text.trim()), voice: voiceId } },
+    {
+      model,
+      input: {
+        text: language ? text.trim() : normalizeForSpeech(text.trim()),
+        voice: voiceId,
+        ...(language && { language_type: DIALOGUE_LANGUAGES[language] })
+      }
+    },
     signal
   )
   const audio = data?.output?.audio ?? data?.audio

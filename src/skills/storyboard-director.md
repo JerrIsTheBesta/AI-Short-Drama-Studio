@@ -11,7 +11,7 @@ triggers: 分镜,拆镜,编剧,故事板,文案,脚本,口播,重写,剧本,镜�
 
 ## Step 1: Complete script
 
-Turn the user's premise or draft into editable, readable, filmable Markdown. Write the title, headings, body, character descriptions, and dialogue in Korean (한국어).
+Turn the user's premise or draft into editable, readable, filmable Markdown. Write titles, headings, stage directions, and character descriptions in Korean (한국어). Use the project dialogue language for newly written speech.
 
 Never use a four-cell table of narration, picture, sound, and duration. Include background, characters, and environments so the subsequent storyboard is grounded.
 
@@ -57,7 +57,7 @@ When a script exists on the left and the user asks to continue or extract, use `
 
 - Follow the script's characters, locations, and scenes. Create a record for every ### under characters, including deceased parents and absent opponents. Use a keepsake, portrait, or flashback for the deceased and a confrontation or visible pressure for a living opponent. Do not add passersby or invent appearances or environments.
 - Preserve original spoken lines in each matching shot's voiceover. Do not replace them with older-character narration or empty them in favor of action. Write the still-frame visualPrompt in English for the image model.
-- Write videoPrompt as English generation direction covering zero through the end in 2–5 real story beats. In each range describe the initial state, what is seen and done, who speaks, how others are placed and react, emotional changes, and camera motion and endpoint. Keep Korean dialogue or explicitly requested Korean on-screen text verbatim. Give actors in-scene eyelines and describe montage as visible action. Do not copy visualPrompt, divide time equally, insert neighboring action, or ignore the script's exclusions. Older-character narration is off screen.
+- Write videoPrompt as English generation direction covering zero through the end in 2–5 real story beats. In each range describe the initial state, what is seen and done, who speaks, how others are placed and react, emotional changes, and camera motion and endpoint. Keep source dialogue or explicitly requested Korean on-screen text verbatim. Give actors in-scene eyelines and describe montage as visible action. Do not copy visualPrompt, divide time equally, insert neighboring action, or ignore the script's exclusions. Older-character narration is off screen.
 
 ## Shot fields
 

@@ -1,6 +1,16 @@
 import ko from './ko'
 
 export default {
+  "dialogueLanguage": {
+    "projectSettings": "项目设置",
+    "label": "台词语言",
+    "description": "选择新编写的台词和配音使用的语言。",
+    "ko": "韩语",
+    "ja": "日语",
+    "en": "英语",
+    "openProject": "请先打开要设置的项目。",
+    "saveFailed": "无法保存台词语言设置。"
+  },
   drawThings: ko.drawThings,
   mediaPrompt: ko.mediaPrompt,
   "adapterFields": {

@@ -1,3 +1,4 @@
+import { DIALOGUE_LANGUAGES, dialogueLanguage, type DialogueLanguage } from '@/utils/dialogueLanguage'
 import skill from '@/skills/h3-full-reference/SKILL.md?raw'
 import { useAssetsStore, useLibraryStore } from '@/stores'
 import { blobToChatImageUrl, callLLM, type LLMContentPart } from './client'
@@ -10,7 +11,7 @@ const fields = ['subject_definitions', 'summary', 'retention_analysis', 'detaile
 
 export async function optimizeH3FullReference(input: {
   source: string; references: Array<{ id: string; name: string; kind: string }>
-  duration: number; dialogue?: string; aesthetic?: string; signal?: AbortSignal
+  duration: number; dialogue?: string; dialogueLanguage?: DialogueLanguage; aesthetic?: string; signal?: AbortSignal
 }): Promise<string> {
   let observations = ''
   if (input.references.length && visionCallsEnabled()) {
@@ -30,7 +31,7 @@ export async function optimizeH3FullReference(input: {
   const context = `Current video prompt:\n${input.source}\nTarget duration: ${input.duration}s\nVisual style: ${input.aesthetic || 'Follow the references'}\nReference numbers (identity sources, not speaker order):\n${input.references.map((item, i) => `Picture ${i + 1}: ${item.name} (${item.kind})`).join('\n')}\nVisual observations:\n${visualContext}\nOriginal dialogue. Preserve exact words, speaker and order:\n${input.dialogue ?? 'Use only the existing prompt for dialogue.'}`
   let defect = ''
   for (let attempt = 0; attempt < 2; attempt++) {
-    const response = await callLLM({ messages: [{ role: 'system', content: skill.replace(/^---[\s\S]*?---\s*/, '') }, { role: 'user', content: context + (defect ? `\nReturn a complete object and correct this issue: ${defect}` : '') }], jsonMode: true, useProviderOutputLimit: true, timeoutMs: 300_000, signal: input.signal })
+    const response = await callLLM({ messages: [{ role: 'system', content: `${skill.replace(/^---[\s\S]*?---\s*/, '')}\nProject dialogue language: ${DIALOGUE_LANGUAGES[dialogueLanguage(input.dialogueLanguage)]}. Use it for newly requested lines and when the source language is ambiguous.` }, { role: 'user', content: context + (defect ? `\nReturn a complete object and correct this issue: ${defect}` : '') }], jsonMode: true, useProviderOutputLimit: true, timeoutMs: 300_000, signal: input.signal })
     try {
       if (response.finishReason === 'length') throw new Error('응답이 중간에 끊겼습니다.')
       const parsed = parseJsonRobust(response.content)

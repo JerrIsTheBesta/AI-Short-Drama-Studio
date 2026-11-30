@@ -1,10 +1,20 @@
 export default {
+  "dialogueLanguage": {
+    "projectSettings": "프로젝트 설정",
+    "label": "대사 언어",
+    "description": "새로 쓰는 대사와 더빙에 사용할 언어를 골라요.",
+    "ko": "한국어",
+    "ja": "일본어",
+    "en": "영어",
+    "openProject": "설정할 프로젝트를 먼저 열어 주세요.",
+    "saveFailed": "대사 언어 설정을 저장하지 못했습니다."
+  },
   "elevenLabsErrors": {
     "cancelled": "ElevenLabs 요청을 취소했습니다.",
     "network": "ElevenLabs에 연결하지 못했습니다.",
     "unauthorized": "ElevenLabs API 키와 요청 권한을 확인해야 합니다.",
     "credits": "ElevenLabs 구독 또는 사용 가능한 크레딧을 확인해야 합니다.",
-    "unsupportedLanguage": "선택한 ElevenLabs 모델로 한국어 더빙을 사용할 수 없습니다.",
+    "unsupportedLanguage": "선택한 ElevenLabs 모델에서 이 대사 언어를 지원하지 않습니다.",
     "invalidModel": "지원하는 ElevenLabs 모델을 선택해야 합니다.",
     "invalidVoice": "ElevenLabs 목소리를 선택해야 합니다.",
     "emptySpeech": "내레이션 원고가 없어 더빙할 수 없습니다.",
@@ -74,7 +84,7 @@ export default {
     "audioLengthHint": "영상 길이는 더빙 길이에 맞춰요."
   },
   "elevenLabs": {
-    "hint": "ElevenLabs에서 발급한 API 키를 등록해 한국어 더빙을 만들어요.",
+    "hint": "ElevenLabs에서 발급한 API 키를 등록해 더빙을 만들어요.",
     "shotHint": "캐릭터 카드에서 목소리를 고르고 샷마다 말투를 적어요. 직접 쓴 [태그]는 그대로 사용해요.",
     "sentText": "ElevenLabs에 보낸 원문 보기",
     "keyPlaceholder": "ElevenLabs API 키를 입력해요",

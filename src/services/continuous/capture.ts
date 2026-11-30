@@ -970,6 +970,7 @@ export async function runCaptureNode(nodeId: string, onLog?: (text: string) => v
                 aesthetic: s.plan.aesthetic,
                 audioDescription: seg.sound,
                 voiceover: dialogue,
+                dialogueLanguage: p.settings.dialogueLanguage,
                 voiceMode: dialogue ? 'dialogue' : 'none',
                 onScreenNames: pictures.filter(picture => picture.role === 'character').map(picture => picture.caption),
                 sceneName: scene.name,

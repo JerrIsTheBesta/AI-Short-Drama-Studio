@@ -33,6 +33,7 @@ import type { AspectRatio, H3VideoGenMode, Shot, VideoGenModel, VideoResolution 
 import { normalizeVideoResolution } from '@/types'
 import { pickDocVideoResolution, videoResolutionApiValue, videoResolutionChoices } from '@/services/ai/modelOptions'
 import { abortableDelay, controlledSignal, isTimeoutAbort, throwIfAborted } from './abort'
+import type { DialogueLanguage } from '@/utils/dialogueLanguage'
 import type { VideoPromptStyle } from '@/utils/shotPrompt'
 import { consumeProviderFile, desktop, isDesktop, providerRequest } from '@/services/desktop'
 import { isLandscapeAspect } from '@/utils/aspect'
@@ -65,6 +66,7 @@ export interface VideoGenInput {
    * 화자 접두사를 빼고 원문과 언어 태그를 d 태그에 넣는다.
    */
   voiceover?: string
+  dialogueLanguage?: DialogueLanguage
   /** dialogue는 립싱크, voiceover는 화면 밖 음성, none은 인물 음성 없음이다. */
   voiceMode?: 'dialogue' | 'voiceover' | 'none'
   /** 대사를 제외한 화자 음색 및 신원 설명 */
@@ -1049,6 +1051,7 @@ function buildPrompt(input: VideoGenInput): string {
           aesthetic: input.aesthetic,
           audioDescription: input.audioDescription,
           voiceover: input.voiceover,
+          dialogueLanguage: input.dialogueLanguage,
           voiceMode: input.voiceMode,
           speakerHint: input.speakerHint,
           speakerVoice: input.speakerVoice,
