@@ -5,7 +5,7 @@ import { isLtxDesktop } from './ltxDesktopOptions'
  * 런타임 AI 설정은 저장된 설정을 우선하고 없으면 .env를 사용한다.
  */
 
-import { useSettingsStore } from '@/stores'
+import { useProjectStore, useSettingsStore } from '@/stores'
 import { isAutodlHost, normalizeStoredVideoEndpoint } from './adapters'
 import { envDefaults } from './env'
 import { zealmanWorkflowById } from './zealman'
@@ -44,10 +44,29 @@ export function getVisionConfig() {
   return chatConfig('vision')
 }
 
+export function projectImageProfileId() {
+  const config = pick()
+  try {
+    const id = useProjectStore().current?.settings.imageProfileId
+    return config?.images.some((item) => item.id === id) ? id : config?.activeImageId
+  } catch {
+    return config?.activeImageId
+  }
+}
+
 export function getImageConfig() {
-  const s: Omit<ServiceEndpoint, 'models'> = pick()?.image ?? envDefaults().image
+  const config = pick()
+  const profile = config?.images.find((item) => item.id === projectImageProfileId())
+  const s: Omit<ServiceEndpoint, 'models'> = profile ?? config?.image ?? envDefaults().image
+  let model = s.model
+  if (profile) {
+    const project = useProjectStore().current?.settings
+    const override = project?.imageProfileId === profile.id ? project.imageModelOverride : undefined
+    if (override && (profile.drawThingsServerModels ?? profile.models).includes(override)) model = override
+  }
   return {
     ...s,
+    model,
     baseUrl: (s.baseUrl || '').replace(/\/+$/, '')
   }
 }
@@ -174,7 +193,7 @@ export function getRemakeImageModel() {
 
 /** 설정에서 선택한 이미지 모델을 쓰고 영상 재현에 설정이 없으면 GPT Image를 사용한다. */
 export function imageModelForProject(pipelineMode?: string) {
-  const image = pick()?.image
+  const image = pick() ? getImageConfig() : undefined
   if (image) return image.model?.trim() || undefined
   return pipelineMode === 'remake' ? getRemakeImageModel() : undefined
 }

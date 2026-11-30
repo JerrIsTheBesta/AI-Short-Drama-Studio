@@ -870,7 +870,6 @@ const definitions: ToolDefinition[] = [
         data: {
           label: `영상 ${count}`,
           prompt: action.text,
-          aspectRatio: project.current.settings.aspectRatio,
           videoResolution: project.current.settings.defaultVideoResolution,
           duration: Math.max(1, Math.min(15, Math.round(action.duration || 8)))
         },
@@ -1100,7 +1099,13 @@ export function validateToolAction(raw: unknown): AgentToolAction {
   if (!raw || typeof raw !== 'object') {
     throw new AgentToolError('도구 작업은 객체여야 합니다.', 'unknown', 'invalid_action')
   }
-  const action = raw as Record<string, unknown>
+  let action = raw as Record<string, unknown>
+  if (action.tool === 'update_node') {
+    const node = useProjectStore().current?.canvas?.nodes.find((item) => item.id === action.nodeId)
+    if (node?.data.shotId && (typeof action.voiceover === 'string' || (node.type === 'audio' && typeof action.text === 'string'))) {
+      action = { tool: 'revise_shot', shotId: node.data.shotId, voiceover: action.voiceover ?? action.text }
+    }
+  }
   const name = String(action.tool || '') as AgentToolName
   const definition = registry.get(name)
   if (!definition) throw new AgentToolError(`허용되지 않는 도구입니다. ${name || '이름 없음'}`, name, 'invalid_action')

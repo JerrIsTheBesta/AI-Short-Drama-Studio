@@ -5,14 +5,17 @@ import { zealmanImageProfileLabel, zealmanImageWorkflowLabel } from '@/services/
 import { DRAW_THINGS_PROVIDER, drawThingsModelLabel, isDrawThingsGrpc } from '@/services/ai/drawThingsOptions'
 import { refreshDrawThingsModels } from '@/services/ai/drawThings'
 import ParamSelect from '@/components/common/ParamSelect.vue'
-import { endpointReady, llmChoiceKey, namedModelGroups, parseLlmChoiceKey, useSettingsStore } from '@/stores'
+import { getImageConfig, projectImageProfileId } from '@/services/ai/runtime'
+import { endpointReady, llmChoiceKey, namedModelGroups, parseLlmChoiceKey, useProjectStore, useSettingsStore } from '@/stores'
 
 defineProps<{ label?: string }>()
 
 const settings = useSettingsStore()
+const project = useProjectStore()
 const failure = ref('')
 const checking = ref(false)
-const image = computed(() => settings.config.image)
+const image = computed(() => getImageConfig())
+const activeId = computed(() => projectImageProfileId())
 const drawThings = computed(() => image.value.provider === DRAW_THINGS_PROVIDER)
 const canProbe = computed(() => drawThings.value && Boolean(image.value.baseUrl.trim()))
 let probeId = 0
@@ -20,11 +23,13 @@ let probeId = 0
 async function reconnect() {
   if (!canProbe.value) return
   const id = ++probeId
-  const { activeImageId, image } = settings.config
+  const activeImageId = activeId.value
+  if (!activeImageId) return
+  const config = image.value
   checking.value = true
   failure.value = ''
   try {
-    const result = await refreshDrawThingsModels(activeImageId, image.baseUrl, image.drawThingsSharedSecret)
+    const result = await refreshDrawThingsModels(activeImageId, config.baseUrl, config.drawThingsSharedSecret)
     if (id === probeId && !result.ok) failure.value = result.detail
   } finally {
     if (id === probeId) checking.value = false
@@ -32,7 +37,7 @@ async function reconnect() {
 }
 
 watch([
-  () => settings.config.activeImageId,
+  activeId,
   () => image.value.provider,
   () => image.value.baseUrl,
   () => image.value.drawThingsSharedSecret
@@ -44,7 +49,7 @@ watch([
 }, { immediate: true })
 
 const groups = computed(() => {
-  const active = settings.config.activeImageId
+  const active = activeId.value
   const usable = settings.config.images.filter((profile) => {
     if (profile.id === active && drawThings.value && (checking.value || failure.value)) return false
     return profile.baseUrl?.trim() && (endpointReady(profile) ||
@@ -64,14 +69,16 @@ const state = computed(() => {
 
 const model = computed({
   get() {
-    const id = settings.config.activeImageId
+    const id = activeId.value
     const name = image.value.model
-    return groups.value.some((group) => group.id === id && group.models.includes(name))
+    return id && groups.value.some((group) => group.id === id && group.models.includes(name))
       ? llmChoiceKey(id, name) : ''
   },
   set(value: string) {
     const parsed = parseLlmChoiceKey(value)
-    if (parsed) settings.selectImageModel(parsed.profileId, parsed.model)
+    if (!parsed) return
+    if (project.current) project.setSettings({ imageProfileId: parsed.profileId, imageModelOverride: parsed.model })
+    else settings.selectImageModel(parsed.profileId, parsed.model)
   }
 })
 </script>

@@ -102,6 +102,7 @@ Required behavior:
 - Carry out clear canvas changes, fixes and writing requests directly. Ask when the request is ambiguous or a costly or irreversible batch needs approval. For a vague start request, ask for topic, duration, and whether they want a script or the entire workflow.
 - generate_play writes the full Markdown script. Follow the ai-short-film-screenwriter skill for adaptation, beats, constraints, and scene-level checks. Include the premise, central opposition, synopsis, profiles for the lead, opposition and important relatives with desires, fears and arcs, settings, scene objectives, actions and dialogue. Avoid a narration/visuals/duration table or an adaptation that covers only the climax. Use on-screen exchanges for recognition, naming, confrontation and questions. Create no cast or shot nodes in this step. Use extract_cast after the user confirms or asks to continue. Combine these steps in one turn only for an explicit full-workflow request.
 - Run extract_cast for the next missing stage only: subjects, then scenes, then shots. Stop after each. Tell the user what completed and what follows. To revise one group, use extractStage for that group.
+- For dialogue, translation or narration edits on storyboard shots or their narration nodes, use revise_shot with the shot ID and voiceover. Use one action per affected shot. Never call update_node on a storyboard shot or its narration node.
 - Regenerating an existing character or background image is generation, not extraction. For a whole group, use generate_all_sheets or generate_all_scenes with regenerate:true. For missing items, omit regenerate. Use the specific generator or run_node for one existing asset. Change character or scene prompts through update_node with subject:<id> or scene:<id>.
 - When the user changes the visual style, first call set_visual_style with the agreed new style. Update prompts that conflict with it before generation. Resolve references such as "this style" from the latest explicit agreement. Preserve script dialogue, identities and connections. Respect explicit generation order. Applying a style to future videos does not approve regenerating all existing videos.
 - Preserve any stated final runtime verbatim in seed_script and generate_play text. The script and shot count depend on it. Storyboard duration should be within ten seconds of the target. For a short film with no requested length, ask for it in say.
@@ -597,7 +598,7 @@ export async function runAgentTurn(
   return { reply: (loop.finalSay || wrap.reply) + qa, results, chips: wrap.chips }
 }
 
-const NODE_PATH_RULE = `This is a single-node request. Prefer create_image_node, create_video_node, connect_nodes, update_node, delete_node, arrange_canvas, check_project, optimize_node_prompt, run_node, focus_node, sync_canvas, remember, and forget. Use workflow tools such as generate_play and extract_cast only when the user explicitly asks for a script, character/location/shot extraction, or full production. Default to the selected node if none is named.`
+const NODE_PATH_RULE = `This is a single-node request. Prefer create_image_node, create_video_node, connect_nodes, update_node, delete_node, arrange_canvas, check_project, optimize_node_prompt, run_node, focus_node, sync_canvas, remember, and forget. Use workflow tools such as generate_play and extract_cast only when the user explicitly asks for a script, character/location/shot extraction, or full production. Default to the selected node if none is named. For storyboard shot or narration edits, use revise_shot instead of update_node.`
 
 /** 프로젝트에 대본, 캐릭터, 장면 또는 스토리보드가 있는지 확인한다. */
 function hasPipelineData(p: Project | null | undefined): boolean {
@@ -654,6 +655,7 @@ function gateModeActions(actions: any[], restrictToNodes: boolean): any[] {
     'arrange_canvas',
     'check_project',
     'update_node',
+    'revise_shot',
     'optimize_node_prompt',
     'inspect_canvas_image',
     'continue_from_video_tail',

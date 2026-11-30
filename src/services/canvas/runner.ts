@@ -2,8 +2,9 @@ import { dialogueLanguage, type DialogueLanguage } from '@/utils/dialogueLanguag
 import { ltxLipSyncFramePrompt, ltxLipSyncPrompt, ltxLipSyncSpeaker, ltxShotPrompt, ltxShotSpeechTooFast } from '@/services/ai/ltxShotPrompt'
 import { videoDurationCapability, nearestVideoDuration } from '@/services/ai/capabilities/video'
 import { joinLipSyncWavs, LipSyncWavError } from '@/services/ai/lipSyncWav'
-import { isLtxDesktop, isLtxTask, ltxDesktopAudioMax, ltxDesktopAudioResolution, LtxStopRequest } from '@/services/ai/ltxDesktopOptions'
-import { isLtxProfile } from '@/services/ai/ltxOptions'
+import { isLtxDesktop, isLtxTask, ltxDesktopAudioMax, ltxDesktopAudioResolution, ltxDesktopError, LtxStopRequest } from '@/services/ai/ltxDesktopOptions'
+import { isLtxProfile, ltxGenerationAspect } from '@/services/ai/ltxOptions'
+import { desktop, isDesktop } from "@/services/desktop"
 import { uiPunctuation } from '@/i18n'
 import { t as translate } from "@/i18n"
 import {
@@ -54,7 +55,7 @@ import { resolveImageAdapter } from '@/services/ai/adapters'
 import { openAiLipSyncLines, openAiShotSpeech, shotSpeakerSubject } from '@/services/ai/shotSpeech'
 import { DRAW_THINGS_PROVIDER, DrawThingsStopRequest } from '@/services/ai/drawThingsOptions'
 import { observeMediaPrompts } from '@/services/ai/mediaPromptObserver'
-import { getImageConfig, imageModelForProject, getVideoPromptStyle, getTtsConfig } from '@/services/ai/runtime'
+import { getAIMode, getImageConfig, getVideoConfig, imageModelForProject, projectImageProfileId, getVideoPromptStyle, getTtsConfig } from '@/services/ai/runtime'
 import { pickDocImageResolution } from '@/services/ai/modelOptions'
 import { elevenLabsModel } from '@/services/ai/elevenLabsTts'
 import { elevenLabsShotSpeech } from '@/services/ai/shotSpeech'
@@ -194,7 +195,7 @@ function findCanvasNode(match: (node: CanvasNode) => boolean) {
 
 function docImageResolution(node?: CanvasNode | null) {
   const settings = useSettingsStore()
-  const profile = settings.config.images.find((item) => item.id === settings.config.activeImageId)
+  const profile = settings.config.images.find((item) => item.id === projectImageProfileId())
   return pickDocImageResolution(node?.data.imageResolution, profile?.options?.imageResolutions)
 }
 
@@ -444,6 +445,7 @@ export async function generateScenePropSheet(
   const project = useProjectStore()
   const assets = useAssetsStore()
   if (!project.current) throw new Error('열려 있는 프로젝트가 없습니다.')
+  const projectId = project.current.id
   const latest = (project.current.scenes ?? []).find((s) => s.id === scn.id) || scn
   if (!sceneHasKeyProps(latest)) throw new Error('현재 장면에 주요 소품이 없습니다. 화면에서 잘 보이거나 이야기를 움직이는 소품을 1–4개 입력해 주세요.')
   const look = lookFromScript(project.current.script)
@@ -502,11 +504,24 @@ export async function generateScenePropSheet(
   return asset
 }
 
-export async function generateScenePlate(scn: Scene, onProgress?: (msg: string) => void, signal?: AbortSignal) {
+const pendingScenePlates = new Map<string, ReturnType<typeof renderScenePlate>>()
+
+export function generateScenePlate(scn: Scene, onProgress?: (msg: string) => void, signal?: AbortSignal) {
+  const projectId = useProjectStore().current?.id
+  const key = JSON.stringify([projectId, scn.id])
+  const existing = pendingScenePlates.get(key)
+  if (existing) return existing
+  const pending = renderScenePlate(scn, onProgress, signal).finally(() => pendingScenePlates.delete(key))
+  pendingScenePlates.set(key, pending)
+  return pending
+}
+
+async function renderScenePlate(scn: Scene, onProgress?: (msg: string) => void, signal?: AbortSignal) {
   ensureNotCancelled(signal)
   const project = useProjectStore()
   const assets = useAssetsStore()
   if (!project.current) throw new Error('열려 있는 프로젝트가 없습니다.')
+  const projectId = project.current.id
   const latest = (project.current.scenes ?? []).find((s) => s.id === scn.id) || scn
   const look = lookFromScript(project.current.script)
   const style = look.style
@@ -535,12 +550,13 @@ export async function generateScenePlate(scn: Scene, onProgress?: (msg: string) 
   const asset = await assets.add(result.blob, 'image', 'ai-generated', {
     filename: `anchors_${latest.name}_${Date.now().toString(36)}`,
     prompt,
-    projectId: project.current.id
+    projectId
   })
   onProgress?.(translate('canvasRunner.checkScene'))
   const quality = await reviewImageQuality(result.blob, prompt, signal)
   if (!quality.passed) throw new Error(`장면 기준 이미지 파일이 유효하지 않습니다. ${quality.issues.join(uiPunctuation.semicolon)}`)
   await saveGeneratedImageToSharedLibrary(result.blob, 'scene', asset.filename, prompt, onProgress)
+  if (project.current?.id !== projectId) throw new DOMException(translate('ltx.projectChanged'), 'AbortError')
   project.updateScene(latest.id, {
     plateAssetId: asset.id,
     plateHistoryIds: pushHistory(latest.plateAssetId, asset.id, latest.plateHistoryIds)
@@ -658,7 +674,7 @@ export async function generateShotImage(shot: Shot, onProgress?: (msg: string) =
   if (prompt !== (shot.imagePrompt || '')) {
     project.updateShot(shot.id, { imagePrompt: prompt })
   }
-  onProgress?.(blobs.length ? `4분할 키프레임을 그리는 중(캐릭터·장면 참조 이미지 ${blobs.length}장)…` : '4분할 키프레임을 그리는 중…')
+  onProgress?.(translate('productionChanges.drawingKeyframe'))
   const aspectRatio = shotNodeAspect(project.current, shot.id, 'shotImage')
   const size = imageGenSize('shot', aspectRatio)
   const result = await generateImage(
@@ -1353,8 +1369,7 @@ async function prepareLtxShotStart(
       if (cached) return cached
     }
   } else {
-    const existing = await tryLoadRefImageBlob(shot.firstFrameAssetId) ??
-      await tryLoadRefImageBlob(shot.imageAssetId)
+    const existing = await tryLoadRefImageBlob(shot.firstFrameAssetId)
     if (existing) return existing
   }
 
@@ -1416,7 +1431,23 @@ export async function generateShotVideo(shot: Shot, onProgress?: (msg: string) =
   if (resuming || (canvasVideoModelForShot(shot) === 'h3' && isLtxProfile(profile))) {
     const p = project.current
     const resumeTaskId = shot.videoTaskId
-    const aspectRatio = shotNodeAspect(p, shot.id, 'shotVideo')
+    const aspectRatio = ltxGenerationAspect(shotNodeAspect(p, shot.id, 'shotVideo'))
+    if (!resuming && !aspectRatio) throw new Error(translate('ltx.aspect'))
+    const requestAspect = aspectRatio ?? '16:9'
+    if (!resuming && !wantsLipSync && getAIMode() === 'real') {
+      const cfg = getVideoConfig(profileId || profile?.id)
+      if (isLtxDesktop(cfg)) {
+        if (!isDesktop() || !desktop().ltxDesktopRequest) throw new Error(translate('ltx.desktopOnly'))
+        if (!cfg.apiKey) throw new Error(translate('ltxDesktop.unpaired'))
+        const reply = await desktop().ltxDesktopRequest({
+          baseUrl: cfg.baseUrl, hostOverride: cfg.ltxHostOverride, token: cfg.apiKey, operation: { kind: 'check' }
+        })
+        if (reply.kind !== 'ready') throw new Error(translate(ltxDesktopError(reply)))
+      } else {
+        if (!isDesktop() || !desktop().ltxRequest) throw new Error(translate('ltx.desktopOnly'))
+        if (!cfg.apiKey) throw new Error(translate('ltx.missingKey'))
+      }
+    }
     const videoResolution = canvasVideoResolutionForShot(shot, 'h3')
     let lipSyncWav: ArrayBuffer | undefined
     let lipSyncPrompt: string | undefined
@@ -1460,12 +1491,12 @@ export async function generateShotVideo(shot: Shot, onProgress?: (msg: string) =
       lipSyncDuration = joined.duration
       ensureNotCancelled(signal)
       if (project.current?.id !== p.id) throw new DOMException(translate('ltx.projectChanged'), 'AbortError')
-      first ??= await prepareLtxShotStart(shot, p, videoNode, aspectRatio, onProgress, signal, {
+      first ??= await prepareLtxShotStart(shot, p, videoNode, requestAspect, onProgress, signal, {
         prompt: ltxLipSyncFramePrompt(target, sceneForShot(shot, p)?.name),
         subject
       })
     } else if (!resuming) {
-      first = await prepareLtxShotStart(shot, p, videoNode, aspectRatio, onProgress, signal)
+      first = await prepareLtxShotStart(shot, p, videoNode, requestAspect, onProgress, signal)
     }
     ensureNotCancelled(signal)
     if (project.current?.id !== p.id) throw new DOMException(translate('ltx.projectChanged'), 'AbortError')
@@ -1477,8 +1508,8 @@ export async function generateShotVideo(shot: Shot, onProgress?: (msg: string) =
       imageBlob: first,
       lastFrameBlob: resuming || lipSyncWav ? undefined : await tryLoadRefImageBlob(shot.lastFrameAssetId),
       duration: shot.duration,
-      ...aspectToSize(aspectRatio),
-      aspectRatio,
+      ...aspectToSize(requestAspect),
+      aspectRatio: requestAspect,
       videoProfileId: profileId || profile?.id,
       videoResolution,
       generateAudio: shotVideoAudio(shot.id, profileId),
@@ -2644,7 +2675,13 @@ export function groupGenerateJobId(groupId: string) {
 
 function groupChildNodeIds(groupId: string): string[] {
   const nodes = useProjectStore().current?.canvas?.nodes ?? []
-  return nodes.filter((n) => n.parentGroupId === groupId && GROUP_GEN_TYPES.has(n.type)).map((n) => n.id)
+  const p = useProjectStore().current
+  return nodes.filter((node) => {
+    if (node.parentGroupId !== groupId || !GROUP_GEN_TYPES.has(node.type)) return false
+    if (node.type !== 'shotImage' && node.type !== 'shotBoard' && node.type !== 'shotFrames') return true
+    const shot = p?.shots.find((item) => item.id === node.data.shotId)
+    return !shot || !usesLtxShotVideo(shot)
+  }).map((node) => node.id)
 }
 
 export function pendingGroupGenerationIds(groupId: string): string[] {
@@ -2998,7 +3035,9 @@ export async function generateFreeformVideo(
   const resumingLtx = isLtxTask(node.data.videoTaskId)
   if (resumingLtx || (normalizeVideoGenModel(node.data.videoModel) === 'h3' && isLtxProfile(profile))) {
     const ids = resolvedCanvasReferenceAssetIds(p, node)
-    const aspectRatio = canvasNodeAspect(node, p.settings.aspectRatio)
+    const ltxAspect = ltxGenerationAspect(canvasNodeAspect(node, p.settings.aspectRatio))
+    if (!resumingLtx && !ltxAspect) throw new Error(translate('ltx.aspect'))
+    const aspectRatio = ltxAspect ?? '16:9'
     const result = await generateVideo({
       prompt,
       imageBlob: resumingLtx ? undefined : await tryLoadRefImageBlob(node.data.firstFrameAssetId || ids[0]),
@@ -3185,7 +3224,7 @@ export async function runCanvasNode(
   opts?: NodeRunOpts
 ) {
   const current = useProjectStore().current
-  const drawThings = useSettingsStore().config.image.provider === DRAW_THINGS_PROVIDER
+  const drawThings = getImageConfig().provider === DRAW_THINGS_PROVIDER
   const captureNode = current?.canvas?.nodes.find((node) => node.id === nodeId && node.data.captureId)
   if (captureNode) {
     const { runCaptureNode } = await import('@/services/continuous/capture')
@@ -3351,10 +3390,15 @@ export async function generateMissingPropSheets(onProgress?: (msg: string) => vo
   await mapPool(props, 3, (id) => runCanvasNode(id, (_nid, msg) => onProgress?.(msg), signal))
 }
 
+function usesLtxShotVideo(shot: Shot) {
+  return isLtxTask(shot.videoTaskId) || (canvasVideoModelForShot(shot) === 'h3' &&
+    isLtxProfile(videoProfileById(canvasVideoNodeForShot(shot)?.data.videoProfileId || shot.videoProfileId)))
+}
+
 export async function generateMissingBoards(onProgress?: (msg: string) => void, signal?: AbortSignal) {
   const p = useProjectStore().current
   if (!p) return
-  const boardIds = shotsMissingStoryboard(p).map((s) => `shotBoard:${s.id}`)
+  const boardIds = shotsMissingStoryboard(p).filter((shot) => !usesLtxShotVideo(shot)).map((s) => `shotBoard:${s.id}`)
   if (boardIds.length) {
     await mapPool(boardIds, 3, (id) => runCanvasNode(id, (_nid, msg) => onProgress?.(msg), signal))
   }
@@ -3371,7 +3415,7 @@ export async function generateMissingPlates(onProgress?: (msg: string) => void, 
 export async function generateMissingImages(onProgress?: (msg: string) => void, signal?: AbortSignal) {
   const p = useProjectStore().current
   if (!p) return
-  const ids = shotsMissingKeyframe(p).map((s) => `shotImage:${s.id}`)
+  const ids = shotsMissingKeyframe(p).filter((shot) => !usesLtxShotVideo(shot)).map((s) => `shotImage:${s.id}`)
   if (!ids.length) return
   await mapPool(ids, 3, (id) => runCanvasNode(id, (_nid, msg) => onProgress?.(msg), signal))
 }

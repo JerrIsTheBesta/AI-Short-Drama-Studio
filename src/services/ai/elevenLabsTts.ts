@@ -11,6 +11,7 @@ export interface ElevenLabsVoice {
   id: string
   name: string
   languages?: string[]
+  nativeLanguage?: string
   traits?: string
   publicUserId?: string
 }
@@ -20,14 +21,15 @@ export function elevenLabsModel(model: string | undefined, fallback = ELEVENLABS
 }
 
 const traits = [
-  [/여성|여자|\bfemale\b|\bwoman\b/i, /\bfemale\b/i, 6],
-  [/남성|남자|\bmale\b|\bman\b/i, /\bmale\b/i, 6],
-  [/젊|청년|소녀|소년|\byoung\b/i, /\byoung\b/i, 3],
+  [/여성|여자|소녀|\b(?:female|woman|girl)\b/i, /\bfemale\b/i, 6],
+  [/남성|남자|소년|\b(?:male|man|boy)\b/i, /\bmale\b/i, 6],
+  [/젊|청년|소녀|소년|10대|십 대|teen|youth|\byoung\b/i, /teen|youth|\byoung\b/i, 5],
   [/중년|middle[ _-]aged/i, /middle[ _-]aged/i, 3],
   [/노년|고령|\bold\b/i, /\b(?:old|elderly)\b/i, 3],
   [/침착|차분|calm/i, /calm|soothing/i, 1],
   [/저음|낮은|deep/i, /deep|low/i, 1],
   [/소심|불안|nervous/i, /nervous|anxious/i, 1],
+  [/밝|활발|명랑|친근|bright|cheerful|lively|friendly/i, /bright|cheerful|lively|friendly|approachable/i, 4],
   [/부드|soft/i, /soft|gentle/i, 1],
   [/명료|또렷|clear/i, /clear|articulate/i, 1]
 ] as const
@@ -36,9 +38,17 @@ export function recommendElevenLabsVoice(
   description = '', voices: ElevenLabsVoice[] = [], excluded: ReadonlySet<string> = new Set(),
   language: DialogueLanguage = dialogueLanguage(undefined)
 ): ElevenLabsVoice | undefined {
-  const score = (voice: ElevenLabsVoice) => traits.reduce((total, [input, label, weight]) =>
-    total + (input.test(description) && label.test(voice.traits || '') ? weight : 0), 0)
-  return voices.filter((voice) => voice.languages?.includes(language) && !excluded.has(voice.id))
+  const score = (voice: ElevenLabsVoice) => {
+    const labels = `${voice.traits || ''} ${voice.name}`
+    const genderMismatch = (traits[0][0].test(description) && traits[1][1].test(labels)) ||
+      (traits[1][0].test(description) && traits[0][1].test(labels))
+    const ageMismatch = traits[2][0].test(description) && (traits[3][1].test(labels) || traits[4][1].test(labels))
+    return traits.reduce((total, [input, label, weight]) =>
+      total + (input.test(description) && label.test(labels) ? weight : 0),
+    (voice.nativeLanguage === language ? 20 : 0) - (genderMismatch ? 16 : 0) - (ageMismatch ? 8 : 0))
+  }
+  return voices.filter((voice) => voice.languages?.includes(language) &&
+    (!voice.nativeLanguage || voice.nativeLanguage === language) && !excluded.has(voice.id))
     .reduce<ElevenLabsVoice | undefined>((best, voice) => !best || score(voice) > score(best) ? voice : best, undefined)
 }
 

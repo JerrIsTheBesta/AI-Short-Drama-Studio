@@ -115,7 +115,7 @@ test('한국어 장면 묘사는 영어로 보내고 대사와 간판 원문은 
   settings.update({ translateMediaPrompts: false })
   await generateImage(input)
   assert.equal(sent[2].prompt, source)
-  assert.equal(translations, 3)
+  assert.equal(translations, 4)
 })
 
 async function httpFixture(context, handler) {

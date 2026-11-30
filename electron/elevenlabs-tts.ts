@@ -90,6 +90,7 @@ export async function requestElevenLabs(
           voices: result.voices.filter((voice) => /^[a-zA-Z0-9_-]{1,100}$/.test(voice.voice_id)).map((voice) => ({
             id: voice.voice_id,
             name: voice.name,
+            ...(voice.language || voice.labels?.language ? { nativeLanguage: voice.language || voice.labels?.language } : {}),
             languages: [...new Set([
               voice.language, voice.labels?.language, ...(voice.verified_languages || []).map(({ language }) => language),
               shared ? dialogueLanguage(operation.language) : undefined

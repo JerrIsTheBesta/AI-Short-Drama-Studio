@@ -19,6 +19,7 @@ const props = defineProps<{
   open: boolean
   kind?: AssetKind | 'all'
   multiple?: boolean
+  allowUpload?: boolean
   title?: string
   selectedIds?: ID[]
   /** 현재 페이지에서 이미지→영상에 사용할 수 있는 이미지 ID. */
@@ -40,6 +41,7 @@ const picked = ref<Set<ID>>(new Set())
 const urls = ref<Record<string, string>>({})
 const loading = ref(false)
 const importing = ref(false)
+const uploadInput = ref<HTMLInputElement>()
 const importError = ref('')
 const tab = ref<'page' | 'library' | 'templates'>('page')
 const libraryFolder = ref(LIBRARY_PUBLIC_ID)
@@ -157,6 +159,28 @@ function toggle(id: ID) {
     picked.value = next
   } else {
     picked.value = new Set([id])
+  }
+}
+
+async function uploadImage(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file || !props.open || importing.value) return
+  importing.value = true
+  importError.value = ''
+  try {
+    if (!file.type.startsWith('image/')) throw new Error(translate('common.uploadFailed'))
+    const projectId = project.current?.id
+    const asset = await assets.add(file, 'image', 'uploaded', { filename: file.name, projectId })
+    if (!props.open || project.current?.id !== projectId) return
+    picked.value = new Set([asset.id])
+    tab.value = 'page'
+    await loadUrls()
+  } catch (error) {
+    importError.value = error instanceof Error ? error.message : translate('common.uploadFailed')
+  } finally {
+    importing.value = false
   }
 }
 
@@ -288,6 +312,8 @@ function labelOf(a: Asset) {
           </div>
 
           <footer class="foot">
+            <GradientButton v-if="allowUpload" type="ghost" :disabled="importing" @click="uploadInput?.click()">{{ $t('common.upload') }}</GradientButton>
+            <input v-if="allowUpload" ref="uploadInput" hidden type="file" accept="image/*" @change="uploadImage" />
             <span class="count">{{ $t('upstreamHome.selectedCount', { count: picked.size }) }}</span>
             <span v-if="importError" role="alert">{{ importError }}</span>
             <GradientButton type="ghost" :disabled="importing" @click="emit('close')">{{ $t('common.cancel') }}</GradientButton>

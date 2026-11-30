@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isLtxProfile } from '@/services/ai/ltxOptions'
 import { isElevenLabsTts } from '@/services/ai/elevenLabsTts'
 import { t as translate } from '@/i18n'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -12,6 +13,7 @@ import NodeBusyOverlay from '@/components/canvas/NodeBusyOverlay.vue'
 import NodeLinkPlus from '@/components/canvas/NodeLinkPlus.vue'
 import TtsModelSelect from '@/components/settings/TtsModelSelect.vue'
 import { isVideoVoiceMode, effectiveShotAudioMode, needsExternalTts, shotLipSyncDuration } from '@/utils/shot'
+import { normalizeVideoGenModel } from '@/types/canvas'
 import type { ShotAudioMode } from '@/types'
 
 const props = defineProps<{
@@ -46,6 +48,18 @@ const mediaUrl = ref('')
 const shot = computed(() =>
   props.data.shotId ? project.current?.shots.find((s) => s.id === props.data.shotId) : undefined
 )
+const ltxVoice = computed(() => {
+  const video = project.current?.canvas?.nodes.find((node) => node.type === 'shotVideo' && node.data.shotId === shot.value?.id)
+  const profileId = video?.data.videoProfileId || shot.value?.videoProfileId
+  const profile = profileId ? settings.config.videos.find((item) => item.id === profileId) : settings.config.video
+  return normalizeVideoGenModel(video?.data.videoModel ?? settings.config.defaultVideoModel) === 'h3' && isLtxProfile(profile)
+})
+
+function modeLabel(mode: ShotAudioMode) {
+  if (ltxVoice.value && mode === 'h3-dialogue') return translate('productionChanges.ltxDialogue')
+  if (ltxVoice.value && mode === 'h3-voiceover') return translate('productionChanges.ltxVoiceover')
+  return AUDIO_MODES.find((item) => item.id === mode)?.label
+}
 const nodeMeta = computed(() => project.current?.canvas?.nodes.find((n) => n.id === props.id))
 const status = computed(() => nodeMeta.value?.status ?? 'idle')
 const generating = computed(() => isNodeRunning(props.id))
@@ -147,7 +161,7 @@ function openDetail() {
     <div class="anode-top">
       <span class="kind">{{ $t('common.narration') }}</span>
       <span class="name" :title="title">{{ title }}</span>
-      <span class="mode">{{ AUDIO_MODES.find((m) => m.id === mode)?.label }}</span>
+      <span class="mode">{{ modeLabel(mode) }}</span>
     </div>
 
     <p class="line">{{ previewLine }}</p>
@@ -191,7 +205,7 @@ function openDetail() {
             :disabled="(!supportsVideoVoice && isVideoVoiceMode(m.id)) || (m.id === 'ltx-lip-sync' && (!shot || !project.shotSupportsLipSync(shot)))"
             @click="setMode(m.id)"
           >
-            {{ m.label }}
+            {{ modeLabel(m.id) }}
           </button>
         </div>
         <p v-if="!supportsVideoVoice" class="hint">{{ $t('common.videoVoiceUnsupported') }}</p>
@@ -201,10 +215,14 @@ function openDetail() {
           :placeholder="$t('audioNode.dialogue')"
           @input="setVoiceover(($event.target as HTMLTextAreaElement).value)"
         />
+        <details v-if="shot?.originalVoiceover">
+          <summary>{{ $t('productionChanges.originalDialogue') }}</summary>
+          <pre>{{ shot.originalVoiceover }}</pre>
+        </details>
         <p v-if="mode === 'tts' && shotLipSyncDuration(shot) !== undefined" class="hint">{{ $t('lipSync.postTtsReplacement') }}</p>
         <div class="panel-foot">
           <TtsModelSelect v-if="canTts" />
-          <span v-else>{{ canTts ? $t('audioNode.dubSeparately') : $t('audioNode.h3VideoVoice') }}</span>
+          <span v-else>{{ ltxVoice && isVideoVoiceMode(mode) ? modeLabel(mode) : $t('audioNode.h3VideoVoice') }}</span>
           <button type="button" class="ghost" @click="openDetail">{{ $t('audioNode.details') }}</button>
           <button
             v-if="canTts"

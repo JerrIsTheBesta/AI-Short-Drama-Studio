@@ -11,6 +11,8 @@ const props = defineProps<{
   plain?: boolean
   ltxModel?: string
   ltxDesktop?: boolean
+  ltxCinema?: boolean
+  inheritAspect?: boolean
   lipSync?: boolean
   resolution: DocVideoResolution
   resolutions: DocVideoResolution[]
@@ -25,6 +27,7 @@ const emit = defineEmits<{
   'update:resolution': [value: DocVideoResolution]
   'update:aspect': [value: AspectRatio]
   'update:duration': [value: number]
+  'reset:aspect': []
   'update:audio': [value: boolean]
 }>()
 
@@ -76,7 +79,9 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointer, 
       </div>
       <div class="vset-block">
         <span>{{ $t('mediaNodes.aspect') }}</span>
-        <AspectRatioSeg compact :choices="ltxModel ? ['16:9', '9:16'] : undefined" :model-value="aspect" @update:model-value="emit('update:aspect', $event)" />
+        <AspectRatioSeg compact :choices="ltxModel ? (ltxCinema ? ['16:9', '9:16', '21:9'] : ['16:9', '9:16']) : undefined" :model-value="aspect" @update:model-value="emit('update:aspect', $event)" />
+        <button v-if="inheritAspect" type="button" @click="emit('reset:aspect')">{{ $t('productionChanges.inheritAspect') }}</button>
+        <small v-if="ltxModel && ltxCinema && aspect === '21:9'">{{ $t('productionChanges.ltxCinema') }}</small>
       </div>
       <div v-if="!lipSync" class="vset-block">
         <span>{{ $t('common.length') }}</span>
