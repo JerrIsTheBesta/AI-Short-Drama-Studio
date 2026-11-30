@@ -331,3 +331,37 @@ test('데스크톱에서 URL·base64 이미지 파트를 넘기고 JSON 모드 �
     assert.ok(!Object.hasOwn(body, 'max_tokens'))
   }
 })
+
+test('추출에서 빠진 대사는 구간 수리와 검토용 샷으로 원문을 복구해요', async (context) => {
+  const settings = loadSettings(context)
+  settings.patchLlm({ apiKey: 'test-openai' })
+  const retries = []
+  globalThis.fetch = async (_url, init) => {
+    const { messages } = JSON.parse(init.body)
+    const system = messages[0].content
+    if (system.startsWith('Create one insertable shot')) {
+      retries.push(JSON.parse(messages[1].content).flatMap(gap => gap.lines.map(line => line.id)))
+      const shots = retries.length === 1
+        ? [{ line: 'D2', title: '대답', visualPrompt: 'Close-up of Jiwoo by the clock.', videoPrompt: 'The camera holds on Jiwoo.', duration: 5 }]
+        : []
+      return Response.json(completion(JSON.stringify({ shots })))
+    }
+    return Response.json(completion(JSON.stringify({ shots: [{
+      title: '출발', duration: 6, subjectNames: ['지우'], sceneName: '역',
+      visualPrompt: 'Wide shot of Jiwoo at a railway station.',
+      videoPrompt: '0–3s: A wide shot tracks Jiwoo into the waiting room. 3–6s: The camera settles as Jiwoo stops under the clock.',
+      voiceover: '지우: 갑니다.'
+    }] })))
+  }
+  const { result } = await generateStoryboard({
+    topic: '역', content: '## 장면 1 | 역\n\n지우: 갑니다.\n\n지우: 기억할게요.\n\n지우: 꼭 돌아옵니다.',
+    style: 'cinematic', shotDuration: 6, aspectRatio: '16:9',
+    mode: 'extract', extractStartAt: 'shots', extractStopAfter: 'shots',
+    existingSubjects: [{ id: 'a', name: '지우', kind: 'person' }],
+    existingScenes: [{ id: 'b', name: '역' }]
+  })
+  assert.deepEqual(retries, [['D2', 'D3'], ['D3']])
+  assert.deepEqual(result.shots.map(shot => shot.voiceover), ['지우: 갑니다.', '지우: 기억할게요.', '지우: 꼭 돌아옵니다.'])
+  assert.equal(result.shots.at(-1).status, 'needs-review')
+  assert.match(result.dialogueNotice, /D3/)
+})

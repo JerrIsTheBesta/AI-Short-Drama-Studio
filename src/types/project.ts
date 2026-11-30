@@ -175,7 +175,7 @@ export interface Shot {
   /** 기본값보다 우선 적용할 자막 스타일. */
   captionOverride?: Partial<CaptionStyle>
   /** 샷 상태. */
-  status: 'draft' | 'image-generated' | 'video-generated' | 'ready'
+  status: 'draft' | 'needs-review' | 'image-generated' | 'video-generated' | 'ready'
   /** 메모. */
   notes?: string
 }

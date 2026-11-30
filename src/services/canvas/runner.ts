@@ -2819,8 +2819,10 @@ export async function runScriptNode(
     const activity = trackActivity('script', label, source, (msg) => onProgress?.('script', msg))
     patchNode(project, 'script', 'running')
     try {
+      let dialogueNotice: string | undefined
       if (kind === 'extract') {
-        await runExtractStoryboard(activity.progress, signal, model, extractStage)
+        const run = await runExtractStoryboard(activity.progress, signal, model, extractStage)
+        dialogueNotice = run?.result.dialogueNotice
       } else if (kind === 'continue') {
         await runGeneratePlay(activity.progress, signal, model, { mode: 'continue', hint: continueHint })
       } else {
@@ -2829,7 +2831,7 @@ export async function runScriptNode(
       patchNode(project, 'script', 'success')
       activity.done(
         kind === 'extract'
-          ? translate('canvasRunner.canvasWritten', { label: label })
+          ? dialogueNotice || translate('canvasRunner.canvasWritten', { label: label })
           : kind === 'continue'
             ? translate('canvasRunner.continuedSaved')
             : translate('canvasRunner.scriptWritten')

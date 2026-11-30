@@ -10,10 +10,10 @@ import { splitStoryboardDuration, storyboardDurationInstruction } from './storyb
  * 실패하거나 설정이 없으면 데모 데이터를 사용한다.
  */
 
-import { uiPunctuation } from '@/i18n'
+import { t, uiPunctuation } from '@/i18n'
 import { callLLM, getAIMode, type LLMMessage, type LLMContentPart } from './client'
 import { assertScriptCompletion } from './scriptCompletion'
-import { dialogueVerbatimIssues } from '@/utils/dialogueVerbatim'
+import { dialogueLedger, dialogueVerbatimIssues, validateLedgerCoverage, type DialogueLine } from '@/utils/dialogueVerbatim'
 import { PLAY_LLM_TIMEOUT_MS, isAbortError, isTimeoutAbort, throwIfAborted } from './abort'
 import { mockStoryboardFromPrompt } from './mock'
 import type { Scene, Script, Shot, ShotAudioMode, StoryProp, Subject, VisualStyle } from '@/types'
@@ -287,6 +287,7 @@ function isLongFormPlay(input: Pick<StoryboardInput, 'workflowMode' | 'content'>
 }
 
 export interface StoryboardShot {
+  status?: 'needs-review'
   /** 짧은 제목(3~8자) */
   title: string
   /**
@@ -324,6 +325,7 @@ export interface StoryboardShot {
 }
 
 export interface StoryboardResult {
+  dialogueNotice?: string
   /** 프로젝트 전체 분위기(한국어 1~2문단) */
   aesthetic?: string
   h3Aesthetic?: string
@@ -1917,12 +1919,13 @@ ${extractPlayForSceneStage(play)}`
         const repairInput = { ...input, targetDurationSec: targetDurationSec || input.targetDurationSec }
         const repaired = await repairStoryboardOnce(parsed, repairInput, parallelModel, pacingIssues)
         const issues = storyboardQualityIssues(repaired, repairInput)
-        if (repaired.shots.length && !issues.some(issue => issue.startsWith('필수 수정') || issue.startsWith('긴 무대사 구간'))) parsed = repaired
+        if (repaired.shots.length && !issues.some(issue => issue.startsWith('Critical:') || issue.startsWith('필수 수정') || issue.startsWith('긴 무대사 구간'))) parsed = repaired
       } catch (error) {
         if (input.signal?.aborted) throw error
         log(`⚠ 대사가 없는 구간을 조정하지 못해 초안을 보관했어요. ${(error as Error).message}`)
       }
     }
+    parsed.dialogueNotice = await restoreExtractedDialogue(parsed, input, parallelModel)
     const warnings = storyboardQualityIssues(parsed, input)
     if (warnings.length) {
       log(`⚠ 스토리보드 초안을 보관했어요. 확인할 항목 ${warnings.length}개 · ${warnings.join(' · ')}`)
@@ -2318,6 +2321,91 @@ async function ensureShotDuration(
   const fittedTotal = totalShotDuration(aligned)
   onProgress?.(`길이 검사를 통과하지 않아 목표 ${target}초에 맞춰 샷 길이를 조정했습니다. 현재 ${fittedTotal}초입니다.`)
   return { ...current, shots: aligned }
+}
+
+async function restoreExtractedDialogue(result: StoryboardResult, input: StoryboardInput, model: string) {
+  const ledger = dialogueLedger(input.content, (result.subjects || []).map(subject => subject.name))
+  if (!ledger.length) return t('canvasRunner.dialogueCheckSkipped')
+  const { duplicateRows } = validateLedgerCoverage(result.shots, ledger)
+  for (const [index, duplicates] of duplicateRows) {
+    const shot = result.shots[index]
+    shot.voiceover = shot.voiceover.split(/\r?\n/).filter((_, row) => !duplicates.has(row)).join("\n").trim()
+    if (!shot.voiceover) shot.audioMode = "none"
+    shot.videoPrompt = shot.videoPrompt?.replace(/<d(?:\s[^>]*)?>[\s\S]*?<\/d>/gi, "")
+  }
+  const recovered: string[] = []
+  for (let attempt = 0; attempt <= 2; attempt++) {
+    const { missing, byShot } = validateLedgerCoverage(result.shots, ledger)
+    if (!missing.length) break
+    const gaps: Array<{ index: number; lines: DialogueLine[] }> = []
+    let gap: (typeof gaps)[number] | undefined
+    ledger.forEach((line, i) => {
+      if (!missing.includes(line.id)) {
+        gap = undefined
+        return
+      }
+      if (!gap) {
+        const next = ledger.slice(i + 1).find(row => byShot.has(row.id))
+        const previous = ledger.slice(0, i).reverse().find(row => byShot.has(row.id))
+        const index = next ? byShot.get(next.id)! : previous ? byShot.get(previous.id)! + 1 : 0
+        gap = { index, lines: [] }
+        gaps.push(gap)
+      }
+      gap.lines.push(line)
+    })
+    let rows: any[] = []
+    if (attempt < 2) {
+      try {
+        const reply = await callLLM({
+          model, temperature: 0.1, maxTokens: Math.max(1800, missing.length * 550), signal: input.signal,
+          messages: [
+            { role: 'system', content: `Create one insertable shot per missing source dialogue ID. Preserve the adjacent shots. Use one camera setup, appropriate duration, and a timed English motion prompt. Return JSON only: {"shots":[{"line":"D1","title":"short title","shotSize":"CU","visualPrompt":"English still","videoPrompt":"English timed action","duration":5,"sceneName":"existing location","audioMode":"h3-dialogue|h3-voiceover|tts"}]}. Do not write dialogue text. ${input.allowedShotDurations?.join(', ') || ''}` },
+            { role: 'user', content: JSON.stringify(gaps.map(({ index, lines }) => ({
+              lines,
+              before: result.shots[index - 1]?.title,
+              after: result.shots[index]?.title,
+              source: input.content.split(/\r?\n/).slice(Math.max(0, lines[0].sourceIndex - 2), lines.at(-1)!.sourceIndex + 3).join('\n')
+            }))) }
+          ]
+        })
+        const parsed = parseJsonRobust(reply.content)
+        if (Array.isArray(parsed?.shots)) rows = parsed.shots
+      } catch (error) {
+        if (input.signal?.aborted || isAbortError(error)) throw error
+      }
+    }
+    for (const { index, lines } of gaps.slice().reverse()) {
+      const nearby = result.shots[index - 1] || result.shots[index]
+      const inserted = lines.flatMap(line => {
+        const row = rows.find(item => item?.line === line.id)
+        if (attempt < 2 && (!row?.visualPrompt || !row?.videoPrompt || !Number.isFinite(Number(row.duration)))) return []
+        const fallback = attempt === 2
+        if (fallback) recovered.push(line.id)
+        return normalizeStoryboard({
+          subjects: result.subjects,
+          scenes: result.scenes,
+          shots: [{
+            ...(fallback ? {
+              title: `${t('canvasRunner.dialogueRecoveryTitle')} · ${line.id}`,
+              shotSize: 'CU',
+              visualPrompt: `Close-up on ${line.speaker} in the established location. Match the preceding lighting and wardrobe.`,
+              duration: input.allowedShotDurations?.[0] || MIN_SHOT_SEC,
+              audioMode: 'tts',
+              status: 'needs-review'
+            } : row),
+            sceneId: nearby?.sceneId,
+            subjectNames: [line.speaker],
+            voiceover: `${line.speaker}: ${line.text}`
+          }]
+        }, input).shots
+      })
+      result.shots.splice(index, 0, ...inserted)
+    }
+  }
+  if (recovered.length) {
+    const ids = ledger.filter(line => recovered.includes(line.id)).map(line => line.id)
+    return t('canvasRunner.dialogueRecovered', { count: ids.length, ids: ids.join(uiPunctuation.listSeparator) })
+  }
 }
 
 export function storyboardQualityIssues(
@@ -2826,7 +2914,8 @@ export function normalizeStoryboard(
       blocking,
       eyeline,
       continuity,
-      propFocus
+      propFocus,
+      ...(s?.status === 'needs-review' ? { status: 'needs-review' as const } : {})
     }
   })
 
@@ -2963,6 +3052,7 @@ export async function generateStoryboard(
           ? '✓ 현재 추출 단계를 완료하고 저장했습니다.'
           : `✓ ${result.shots.length}개의 편집 가능한 스토리보드 샷`
       )
+      if (result.dialogueNotice) onProgress?.(result.dialogueNotice)
       return { result, source: 'real', model }
     } catch (e: any) {
       const msg = e?.message ?? String(e)
@@ -3017,7 +3107,7 @@ export function storyboardToShots(
     eyeline: s.eyeline,
     continuity: s.continuity,
     propFocus: s.propFocus,
-    status: 'draft'
+    status: s.status || 'draft'
   }))
 }
 
