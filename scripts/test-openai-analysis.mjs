@@ -365,3 +365,36 @@ test('추출에서 빠진 대사는 구간 수리와 검토용 샷으로 원문�
   assert.equal(result.shots.at(-1).status, 'needs-review')
   assert.match(result.dialogueNotice, /D3/)
 })
+
+test('단일 컷 추출은 대사 ID를 원문으로 조립하고 6샷 한도를 적용하지 않아요', async (context) => {
+  const settings = loadSettings(context)
+  settings.patchLlm({ apiKey: 'test-openai' })
+  const { videoDurationCapability } = await server.ssrLoadModule('/src/services/ai/capabilities/video.ts')
+  const { cutProfile } = videoDurationCapability({ profile: { provider: 'ltx-desktop' }, resolution: '540p' })
+  const prompts = []
+  const lines = Array.from({ length: 8 }, (_, i) => `지우: ${i + 1}번 안내입니다.`)
+  globalThis.fetch = async (_url, init) => {
+    const { messages } = JSON.parse(init.body)
+    const system = messages[0].content
+    prompts.push(system)
+    const shots = system.includes('CUTTING GRAMMAR') ? lines.map((_, index) => ({
+      title: `안내 ${index + 1}`, shotSize: 'Close-up', angle: 'profile',
+      visualPrompt: 'Jiwoo is standing by the station clock.',
+      videoPrompt: '0–2s: The camera holds a profile close-up on 지우 as she turns her eyes toward the window. 2–5s: The camera maintains the same angle while the station clock comes into focus behind her shoulder.',
+      lines: [`D${index + 1}`], voiceover: '지우: 모델이 바꿔 쓴 대사.',
+      duration: 5, subjectNames: ['지우'], sceneName: '역'
+    })) : []
+    return Response.json(completion(JSON.stringify({ shots })))
+  }
+  const { result } = await generateStoryboard({
+    topic: '역', content: `#1. 역\n\n${lines.join('\n\n')}`,
+    style: 'cinematic', shotDuration: 5, aspectRatio: '16:9',
+    mode: 'extract', extractStartAt: 'shots', extractStopAfter: 'shots',
+    existingSubjects: [{ id: 'a', name: '지우', kind: 'person' }],
+    existingScenes: [{ id: 'b', name: '역' }],
+    maxShotDuration: cutProfile.max, allowedShotDurations: cutProfile.durations, cutProfile
+  })
+  assert.deepEqual(result.shots.map(shot => shot.voiceover), lines)
+  assert.match(prompts[0], /CUTTING GRAMMAR/)
+  assert.doesNotMatch(prompts[0], /Never exceed \d+ shots|Combine nearby reactions/)
+})

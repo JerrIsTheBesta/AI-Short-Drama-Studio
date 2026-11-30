@@ -116,3 +116,27 @@ test('LTX 프롬프트는 원어 대사를 인용하고 TTS에는 대사를 넣�
   assert.equal(ltxShotSpeechTooFast(shot, 5), false)
   assert.equal(ltxShotSpeechTooFast({ ...shot, audioMode: 'tts' }, 1), false)
 })
+
+test('영상 연결에 맞춰 단일 컷과 다중 컷 전략을 선택합니다', () => {
+  for (const input of [{}, { model: 'h3-v5' }, { profile: { provider: 'autodl' } }]) {
+    const { cutProfile } = caps(input)
+    assert.equal(cutProfile.strategy, 'sequence')
+    assert.equal(cutProfile.multiCut, true)
+    assert.ok(cutProfile.maxInternalCuts > 1)
+  }
+  for (const input of [
+    { startEndFrames: true, profile: { provider: 'autodl' } },
+    { profile: { provider: 'ltx' } },
+    { profile: { provider: 'ltx-desktop' }, resolution: '540p' },
+    { profile: { workflowId: 'grok-imagine-1.5-video' } },
+    { model: 'wan-prime' },
+    { profile: { workflowId: 'seedance-2.5' }, durationLimit: 30 }
+  ]) {
+    const { cutProfile, durations, max } = caps(input)
+    assert.equal(cutProfile.strategy, 'coverage')
+    assert.equal(cutProfile.multiCut, false)
+    assert.equal(cutProfile.max, max)
+    assert.equal(cutProfile.min, durations[0])
+    assert.equal(cutProfile.lipSyncSpeakers, 1)
+  }
+})

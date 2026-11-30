@@ -15,6 +15,28 @@ export type VideoDurationProfile = {
   options?: { videoAudio?: boolean }
 }
 
+export type CutStrategy = 'sequence' | 'coverage'
+
+export interface VideoCutProfile {
+  durations: number[]
+  min: number
+  max: number
+  multiCut: boolean
+  maxInternalCuts: number
+  nativeDialogue: 'none' | 'single' | 'multi'
+  lipSyncSpeakers: 0 | 1
+  sweetSpot: [number, number]
+  strategy: CutStrategy
+}
+
+const CUT_PROFILES = {
+  h3: { multiCut: true, maxInternalCuts: 4, nativeDialogue: 'multi', lipSyncSpeakers: 1, sweetSpot: [8, 15], strategy: 'sequence' },
+  h3v5: { multiCut: true, maxInternalCuts: 3, nativeDialogue: 'multi', lipSyncSpeakers: 1, sweetSpot: [6, 10], strategy: 'sequence' },
+  fl2va: { multiCut: false, maxInternalCuts: 1, nativeDialogue: 'none', lipSyncSpeakers: 1, sweetSpot: [3, 8], strategy: 'coverage' },
+  ltx: { multiCut: false, maxInternalCuts: 1, nativeDialogue: 'single', lipSyncSpeakers: 1, sweetSpot: [3, 8], strategy: 'coverage' },
+  other: { multiCut: false, maxInternalCuts: 1, nativeDialogue: 'single', lipSyncSpeakers: 1, sweetSpot: [4, 10], strategy: 'coverage' }
+} satisfies Record<string, Omit<VideoCutProfile, 'durations' | 'min' | 'max'>>
+
 export function videoDurationCapability(input: {
   model?: VideoGenModel
   profile?: VideoDurationProfile | null
@@ -51,7 +73,19 @@ export function videoDurationCapability(input: {
     /grok-imagine-1\.5/i.test(workflowId)) voice = 'supported'
   const audioToVideo = model === 'h3' && isLtxDesktop(profile ?? undefined) &&
     (!workflowId || LTX_DESKTOP_MODELS.includes(workflowId))
-  return { durations, max: durations[durations.length - 1], voice, audioToVideo }
+  const max = durations[durations.length - 1]
+  const min = durations[0]
+  const cut = model === 'wan-prime' || /grok-imagine-1\.5|seedance[\s._-]*2[._-]*5|wan[\s._-]*3[._-]*0/i.test(id)
+    ? CUT_PROFILES.other
+    : isLtxProfile(profile ?? undefined) ? CUT_PROFILES.ltx
+    : input.startEndFrames || id === VIDEO_FL2VA_WORKFLOW_ID ? CUT_PROFILES.fl2va
+    : model === 'h3-v5' ? CUT_PROFILES.h3v5 : CUT_PROFILES.h3
+  const cutProfile: VideoCutProfile = {
+    ...cut, durations, min, max,
+    nativeDialogue: voice === 'supported' ? cut.nativeDialogue : 'none',
+    sweetSpot: [Math.max(min, Math.min(max, cut.sweetSpot[0])), Math.min(max, cut.sweetSpot[1])]
+  }
+  return { durations, max, voice, audioToVideo, cutProfile }
 }
 
 export function nearestVideoDuration(raw: number, durations: number[]): number {
