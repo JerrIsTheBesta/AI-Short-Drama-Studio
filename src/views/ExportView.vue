@@ -4,12 +4,12 @@ import { t as translate } from '@/i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useProjectStore, useAssetsStore, useToastStore } from '@/stores'
-import { exportVideo, parseSRT, probeMedia, trimTimelineBySpeech } from '@/services/ffmpeg'
+import { exportVideo, probeMedia, trimTimelineBySpeech } from '@/services/ffmpeg'
 import GlassCard from '@/components/common/GlassCard.vue'
 import GradientButton from '@/components/common/GradientButton.vue'
 import Tag from '@/components/common/Tag.vue'
 import ProgressRing from '@/components/common/ProgressRing.vue'
-import { canBuildExport, buildTimelineCaptionCues, clipAudioSelection, ensureTimelineFromShots, timelineClipAssetId } from '@/utils/timeline'
+import { canBuildExport, resolveExportCaptionCues, clipAudioSelection, ensureTimelineFromShots, timelineClipAssetId } from '@/utils/timeline'
 import { isDigitalHumanSpeechProject, needsExternalTts } from '@/utils/shot'
 
 const router = useRouter()
@@ -131,10 +131,7 @@ async function doExport() {
       voiceoverMap.set(clip.shotId, shot?.voiceover ?? '')
     }
 
-    const srt = project.current!.captionSrt?.trim()
-    const baseCaptionCues = (!isDigitalHuman.value && srt
-      ? parseSRT(srt)
-      : buildTimelineCaptionCues(project.current!, workingTimeline)).filter((cue) => cue.text.trim() && cue.end > cue.start)
+    const baseCaptionCues = resolveExportCaptionCues(project.current!, workingTimeline, !isDigitalHuman.value).filter((cue) => cue.text.trim() && cue.end > cue.start)
     const captionCues = [
       ...baseCaptionCues,
       ...(project.current.textOverlays || []).map((item, index) => ({

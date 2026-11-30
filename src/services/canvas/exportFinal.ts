@@ -2,12 +2,18 @@
  * 캔버스에서 최종 영상을 합성한다.
  */
 
-import { exportVideo, parseSRT, probeMedia, trimTimelineBySpeech } from '@/services/ffmpeg'
+import { t as translate } from '@/i18n'
+import { exportVideo, probeMedia, trimTimelineBySpeech } from '@/services/ffmpeg'
 import { useAssetsStore, useProjectStore } from '@/stores'
-import { canBuildExport, buildTimelineCaptionCues, clipAudioSelection, ensureTimelineFromShots, timelineClipAssetId } from '@/utils/timeline'
+import { canBuildExport, resolveExportCaptionCues, clipAudioSelection, ensureTimelineFromShots, timelineClipAssetId } from '@/utils/timeline'
+import type { AspectRatio } from '@/types'
+import { aspectToSize } from '@/utils/aspect'
 import { isDigitalHumanSpeechProject, needsExternalTts } from '@/utils/shot'
 
-export async function generateFinalCut(onProgress?: (msg: string) => void) {
+export async function generateFinalCut(
+  onProgress?: (msg: string) => void,
+  options?: { aspect: AspectRatio; scale: number; replacePrevious: boolean }
+) {
   const project = useProjectStore()
   const assets = useAssetsStore()
   const p = project.current
@@ -54,10 +60,7 @@ export async function generateFinalCut(onProgress?: (msg: string) => void) {
     voiceoverMap.set(clip.shotId, shot?.voiceover ?? '')
   }
 
-  const srt = p.captionSrt?.trim()
-  const baseCaptionCues = (!digitalHuman && srt
-    ? parseSRT(srt)
-    : buildTimelineCaptionCues(p, working)).filter((cue) => cue.text.trim() && cue.end > cue.start)
+  const baseCaptionCues = resolveExportCaptionCues(p, working, !digitalHuman).filter((cue) => cue.text.trim() && cue.end > cue.start)
   const captionCues = [
     ...baseCaptionCues,
     ...(p.textOverlays || []).map((item, index) => ({
@@ -101,9 +104,10 @@ export async function generateFinalCut(onProgress?: (msg: string) => void) {
     if (blob) voiceoverAudioMap.set(clip.id, blob)
   }
 
-  let width = p.settings.width
-  let height = p.settings.height
-  if (isSpeech) {
+  const size = options ? aspectToSize(options.aspect) : p.settings
+  let width = Math.round(size.width * (options?.scale ?? 1) / 2) * 2
+  let height = Math.round(size.height * (options?.scale ?? 1) / 2) * 2
+  if (isSpeech && !options) {
     for (const media of mediaMap.values()) {
       if (media.kind !== 'video') continue
       const info = await probeMedia(media.blob).catch(() => ({ width: 0, height: 0 }))
@@ -152,6 +156,8 @@ export async function generateFinalCut(onProgress?: (msg: string) => void) {
     prompt: `영상 · ${p.script?.topic || p.name || ''}`,
     projectId: p.id
   })
+  const previousFinalId = project.current?.finalVideoAssetId
+  if (project.current?.id !== p.id) throw new Error(translate('ltx.projectChanged'))
   project.setFinalVideo(asset.id)
 
   // 캔버스 노드 상태를 갱신한다.
@@ -165,5 +171,11 @@ export async function generateFinalCut(onProgress?: (msg: string) => void) {
     project.setCanvas({ ...project.current.canvas, nodes })
   }
   await project.save()
+  if (options?.replacePrevious && project.current?.id === p.id && project.current.finalVideoAssetId === asset.id &&
+      previousFinalId && previousFinalId !== asset.id &&
+      !p.timeline.some((clip) => timelineClipAssetId(p, clip) === previousFinalId) &&
+      !p.canvas?.nodes.some((node) => node.data.outputAssetId === previousFinalId || node.data.referenceAssetIds?.includes(previousFinalId))) {
+    await assets.remove(previousFinalId)
+  }
   return asset
 }

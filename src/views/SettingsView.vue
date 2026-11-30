@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { DIALOGUE_LANGUAGES, dialogueLanguage } from '@/utils/dialogueLanguage'
+import { translateShotDialogue } from '@/services/ai/dialogueTranslation'
+import { toSRT } from '@/services/ffmpeg/subtitle'
+import { buildTimelineCaptionCues } from '@/utils/timeline'
 import { getTtsConfig } from '@/services/ai/runtime'
 import { confirmAction } from '@/utils/confirmAction'
 import { t as translate } from '@/i18n'
@@ -36,6 +39,39 @@ async function setDialogueLanguage(event: Event) {
     await project.save()
   } catch {
     toast.error(translate('dialogueLanguage.saveFailed'))
+  }
+}
+
+const translatingDialogue = ref(false)
+
+async function translateExistingDialogue() {
+  const current = project.current
+  if (!current || translatingDialogue.value) return
+  const target = dialogueLanguage(current.settings.dialogueLanguage)
+  if (!await confirmAction(translate('productionChanges.confirmDialogueTranslation', { language: translate(`dialogueLanguage.${target}`) }))) return
+  translatingDialogue.value = true
+  const shots = current.shots.filter((shot) => shot.voiceover.trim()).map((shot) => ({
+    id: shot.id, voiceover: shot.voiceover
+  }))
+  try {
+    const translated = await translateShotDialogue(shots, target)
+    if (current.id !== project.current?.id || target !== dialogueLanguage(current.settings.dialogueLanguage) ||
+        shots.some((shot) => current.shots.find((item) => item.id === shot.id)?.voiceover !== shot.voiceover)) throw new Error()
+    const updateCaptions = current.captionSrt === toSRT(buildTimelineCaptionCues(current))
+    for (const shot of shots) {
+      const next = translated.get(shot.id)!
+      if (next === shot.voiceover) continue
+      const saved = current.shots.find((item) => item.id === shot.id)
+      project.updateShot(shot.id, { originalVoiceover: saved?.originalVoiceover ?? shot.voiceover, voiceover: next })
+      project.invalidateShotAssets(shot.id, 'audio')
+    }
+    if (updateCaptions) project.setCaptionSrt(toSRT(buildTimelineCaptionCues(current)))
+    await project.save()
+    toast.success(translate('productionChanges.dialogueTranslated'))
+  } catch {
+    toast.error(translate('productionChanges.dialogueTranslationFailed'))
+  } finally {
+    translatingDialogue.value = false
   }
 }
 
@@ -558,6 +594,7 @@ function navReady(id: SettingsSection) {
             </label>
           </template>
           <p v-else>{{ $t('dialogueLanguage.openProject') }}</p>
+          <button v-if="project.current?.shots.some(shot => shot.voiceover.trim())" type="button" :disabled="translatingDialogue" @click="translateExistingDialogue">{{ $t('productionChanges.translateDialogue') }}</button>
         </section>
         <StudioSettings
           v-if="settings.diskReady && section !== 'agent' && section !== 'zealman' && section !== 'autodl' && section !== 'system' && section !== 'project' && section !== 'comfyui'"

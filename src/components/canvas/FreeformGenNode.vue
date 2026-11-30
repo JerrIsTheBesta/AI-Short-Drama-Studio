@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { projectImageProfileId, getImageConfig } from '@/services/ai/runtime'
 import { nearestVideoDuration, videoDurationCapability } from '@/services/ai/capabilities/video'
 import { isLtxTask, isLtxDesktop } from '@/services/ai/ltxDesktopOptions'
 import { isLtxProfile, LTX_DEFAULT_MODEL } from '@/services/ai/ltxOptions'
@@ -123,7 +124,7 @@ function onFrameLoad(event: Event) {
 
 const aspectRatio = computed({
   get: () => node.value?.data.aspectRatio ?? project.current?.settings.aspectRatio ?? '16:9',
-  set: (v: AspectRatio) => project.patchCanvasNode(props.id, { aspectRatio: v, outputAssetId: undefined, videoTaskId: undefined })
+  set: (v: AspectRatio) => project.patchCanvasNode(props.id, { aspectRatio: v, aspectRatioOverride: true, outputAssetId: undefined, videoTaskId: undefined })
 })
 const h3GenMode = computed({
   get: () => normalizeH3GenMode(node.value?.data.h3GenMode),
@@ -170,15 +171,15 @@ const isH3Video = computed(() => isVideo.value && !ltxProfile.value && videoMode
 
 /* 노드에 선택한 영상 연결이 우선한다. 선택하지 않았으면 현재 전역 연결을 쓴다. */
 const settings = useSettingsStore()
-const drawThingsImage = computed(() => !isVideo.value && settings.config.image.provider === DRAW_THINGS_PROVIDER)
+const drawThingsImage = computed(() => !isVideo.value && getImageConfig().provider === DRAW_THINGS_PROVIDER)
 const referenceCapability = computed(() => {
   if (!drawThingsImage.value || isCapture.value) return undefined
-  const { model, baseUrl } = settings.config.image
+  const { model, baseUrl } = getImageConfig()
   return drawThingsReferenceCapability(model, isDrawThingsGrpc(baseUrl))
 })
 const drawThingsProblem = computed(() => {
   if (!drawThingsImage.value || isCapture.value) return ''
-  const { model, baseUrl } = settings.config.image
+  const { model, baseUrl } = getImageConfig()
   const problem = drawThingsInputError(model, refs.value.length, isDrawThingsGrpc(baseUrl))
   return problem ? translate(problem === 'drawThings.referenceRequired' ? 'drawThings.referenceNeededHint' : problem) : ''
 })
@@ -193,7 +194,7 @@ const effectiveVideoProfile = computed(() => {
 })
 const imageResolutionChoices = computed(
   () =>
-    settings.config.images.find((item) => item.id === settings.config.activeImageId)?.options?.imageResolutions ||
+    settings.config.images.find((item) => item.id === projectImageProfileId())?.options?.imageResolutions ||
     []
 )
 const imageResolution = computed({
@@ -762,6 +763,9 @@ async function removeSelf() {
             :duration="duration"
             :durations="durationOptions"
             :ltx-model="ltxProfile ? ltxProfile.workflowId || LTX_DEFAULT_MODEL : undefined"
+            ltx-cinema
+            :inherit-aspect="Boolean(node?.data.aspectRatio)"
+            @reset:aspect="project.patchCanvasNode(props.id, { aspectRatio: undefined, aspectRatioOverride: undefined })"
             :ltx-desktop="isLtxDesktop(ltxProfile)"
             :show-audio="showVideoAudio"
             :audio="generateAudio"

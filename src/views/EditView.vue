@@ -9,10 +9,10 @@ import AssetPicker from '@/components/common/AssetPicker.vue'
 import TimelineView from '@/components/timeline/TimelineView.vue'
 import EditIcon from '@/components/edit/EditIcon.vue'
 import ThemeToggle from '@/components/common/ThemeToggle.vue'
-import type { AudioTimelineClip, Shot, TextOverlay, TimelineClip, TransitionType } from '@/types'
-import { buildTimelineFromShots, clipAudioSelection, clipLipSyncDuration, timelineClipAssetId } from '@/utils/timeline'
+import type { AspectRatio, AudioTimelineClip, Shot, TextOverlay, TimelineClip, TransitionType } from '@/types'
+import { buildTimelineFromShots, clipAudioSelection, timelineClipAssetId } from '@/utils/timeline'
 import { isDigitalHumanSpeechProject, needsExternalTts } from '@/utils/shot'
-import { runCanvasNode } from '@/services/canvas/runner'
+import { ASPECT_PRESETS, aspectToSize } from '@/utils/aspect'
 import { generateFinalCut } from '@/services/canvas/exportFinal'
 import { pickLocalFiles } from '@/utils/pickLocalFiles'
 
@@ -44,7 +44,16 @@ const importingAudio = ref(false)
 const selectedTextId = ref<string | null>(null)
 const sourcePreviewUrl = ref('')
 const sourcePreviewTitle = ref('')
-const previewAspect = ref<'16:9' | '9:16'>('9:16')
+const previewAspect = computed(() => project.current?.settings.aspectRatio ?? '16:9')
+const previewRatio = computed(() => {
+  const size = aspectToSize(previewAspect.value)
+  return size.width / size.height
+})
+const exportAspect = ref<AspectRatio | ''>('')
+const exportScale = ref(1)
+const replaceExport = ref(false)
+const exportSize = computed(() => aspectToSize(exportAspect.value || previewAspect.value))
+
 const sourcePlayer = ref<HTMLVideoElement | null>(null)
 const sourcePreviewMuted = ref(false)
 const pendingSourceTime = ref<number | null>(null)
@@ -65,26 +74,7 @@ function clearAutomaticFades() {
   project.setSettings({ defaultTransition: 'none' })
 }
 
-function fallbackAspect(): '16:9' | '9:16' {
-  const ratio = project.current?.settings.aspectRatio
-  return ratio === '16:9' || ratio === '4:3' || ratio === '21:9' ? '16:9' : '9:16'
-}
-
-function setAspectFromSize(width: number, height: number) {
-  if (!width || !height) return
-  previewAspect.value = width >= height ? '16:9' : '9:16'
-}
-
-function setAspectFromAsset(assetId?: string) {
-  if (!assetId) return
-  const meta = assets.getMeta(assetId)
-  if (!meta || !('width' in meta)) return
-  setAspectFromSize(Number(meta.width), Number(meta.height))
-}
-
 function onPreviewMetadata(event: Event) {
-  const player = event.currentTarget as HTMLVideoElement
-  setAspectFromSize(player.videoWidth, player.videoHeight)
   applyPendingSeek(event)
 }
 
@@ -98,7 +88,6 @@ async function focusClip(id: string) {
 
 onMounted(async () => {
   if (!project.current) return
-  previewAspect.value = fallbackAspect()
   clearAutomaticFades()
   // 처음에는 샷 순서로 배치한다. 이후에는 사용자가 정한 순서를 유지하고 새 영상만 추가한다.
   if (project.current.timeline.length === 0 && project.current.shots.length > 0) {
@@ -181,15 +170,12 @@ async function playClip(clip: TimelineClip, index: number, seconds = clip.startT
   if (select) selectedClipId.value = clip.id
   const same = previewClipId.value === clip.id && Boolean(sourcePreviewUrl.value)
   const assetId = timelineClipAssetId(current, clip)
-  setAspectFromAsset(assetId)
   let url = ''
   let voiceUrl = ''
-  const hasLipSync = clipLipSyncDuration(current, clip) !== undefined
-  const selection = hasLipSync ? clipAudioSelection(current, clip, true) : undefined
-  const shot = hasLipSync ? current.shots.find((item) => item.id === clip.shotId) : undefined
-  const voiceAssetId = selection
-    ? selection.voiceAssetId || (shot && needsExternalTts(shot, current) ? shot.audioAssetId : undefined)
-    : clip.voiceAssetId
+  const selection = clipAudioSelection(current, clip, current.settings.keepAmbientAudio !== false)
+  const shot = current.shots.find((item) => item.id === clip.shotId)
+  const voiceAssetId = selection.voiceAssetId ||
+    (shot && !selection.embeddedLipSync && needsExternalTts(shot, current) ? shot.audioAssetId : undefined)
   try {
     url = same ? sourcePreviewUrl.value : assetId ? (await assets.getUrl(assetId)) || '' : ''
     voiceUrl = voiceAssetId ? (await assets.getUrl(voiceAssetId)) || '' : ''
@@ -211,7 +197,7 @@ async function playClip(clip: TimelineClip, index: number, seconds = clip.startT
   pendingSourceTime.value = clip.sourceIn + offset * clip.speed
   if (!same) previewLoadKey.value++
   sourcePreviewUrl.value = url
-  sourcePreviewMuted.value = selection?.keepSource === false
+  sourcePreviewMuted.value = !selection.keepSource
   voicePreviewUrl.value = voiceUrl
   if (!voiceUrl) voicePlayer.value?.pause()
   await nextTick()
@@ -819,17 +805,16 @@ async function confirmMerge() {
     toast.warn(translate('edit.noEnabledClips'))
     return
   }
-  const node = project.current.canvas?.nodes.find((item) => item.type === 'export' || item.type === 'final')
   merging.value = true
   progressLabel.value = translate('editTimeline.combiningFinal')
   previewProgress.value = 0
   mergeProgress.value = translate('editTimeline.composing')
   try {
-    if (node) {
-      await runCanvasNode(node.id, (_id, message) => noteComposeProgress(message))
-    } else {
-      await generateFinalCut(noteComposeProgress)
-    }
+    await generateFinalCut(noteComposeProgress, {
+      aspect: exportAspect.value || previewAspect.value,
+      scale: exportScale.value,
+      replacePrevious: replaceExport.value
+    })
     const assetId = project.current?.finalVideoAssetId
     const blob = assetId ? await assets.getBlob(assetId) : undefined
     if (!blob) {
@@ -920,6 +905,18 @@ function goBack() {
         <ThemeToggle />
         <span v-if="previewProgress === null" class="save-badge">{{ $t('common.timeline') }}</span>
         <span v-else class="save-badge">{{ progressLabel }} {{ previewProgress }}%</span>
+        <label>{{ $t('mediaNodes.aspect') }}
+          <select v-model="exportAspect" :disabled="merging">
+            <option value="">{{ previewAspect }}</option>
+            <option v-for="preset in ASPECT_PRESETS.filter(item => item.value !== previewAspect)" :key="preset.value" :value="preset.value">{{ preset.label }}</option>
+          </select>
+        </label>
+        <label>{{ $t('common.resolutionLabel') }}
+          <select v-model.number="exportScale" :disabled="merging">
+            <option v-for="scale in [0.75, 1, 1.5, 2]" :key="scale" :value="scale">{{ Math.round(exportSize.width * scale / 2) * 2 }} × {{ Math.round(exportSize.height * scale / 2) * 2 }}</option>
+          </select>
+        </label>
+        <label v-if="project.current?.finalVideoAssetId"><input v-model="replaceExport" type="checkbox" :disabled="merging" /> {{ $t('productionChanges.replaceExport') }}</label>
         <button class="export-btn" type="button" :disabled="merging" @click="confirmMerge">{{ merging ? $t('edit.composing') : $t('smartSpeech.export') }}</button>
       </div>
     </div>
@@ -1034,7 +1031,7 @@ function goBack() {
       <div class="center">
         <div class="monitor">
           <div class="screen">
-            <div class="frame" :class="previewAspect === '16:9' ? 'wide' : 'tall'" @click="onFrameClick">
+            <div class="frame"  :style="{ aspectRatio: previewRatio, width: `min(100cqw, calc(100cqh * ${previewRatio}))` }" @click="onFrameClick">
               <video
                 v-show="sourcePreviewUrl"
                 ref="sourcePlayer"

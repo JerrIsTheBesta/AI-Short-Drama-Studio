@@ -418,7 +418,7 @@ function addFromSelection(type: 'imageGen' | 'videoGen') {
       prompt: text ? carryTextFromNode(project.current, text) : '',
       referenceAssetIds: [],
       referenceSourceNodeIds: images.map((node) => node.id),
-      aspectRatio: project.current.settings.aspectRatio,
+      aspectRatio: type === 'videoGen' ? undefined : project.current.settings.aspectRatio,
       ...(type === 'videoGen'
         ? { duration: 8, videoModel: 'h3' as const, videoResolution: project.current.settings.defaultVideoResolution || '768p' }
         : {})
@@ -917,7 +917,7 @@ function addFreeform(type: 'imageGen' | 'videoGen' | 'audioGen') {
       referenceAssetIds: [],
       referenceSourceNodeIds: inheritsSource && anchorId ? [anchorId] : [],
       duration: 8,
-      aspectRatio: project.current.settings.aspectRatio,
+      aspectRatio: type === 'videoGen' ? undefined : project.current.settings.aspectRatio,
       ...(type === 'videoGen'
         ? {
             videoModel: 'h3' as const,

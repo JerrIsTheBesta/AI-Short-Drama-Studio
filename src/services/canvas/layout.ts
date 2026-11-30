@@ -536,7 +536,8 @@ export function rebuildCanvasGraph(project: Project, preservePositions = true): 
         videoTaskId: isLtxTask(shot.videoTaskId) ? shot.videoTaskId : undefined,
         videoResolution: prevVid?.data.videoResolution ?? project.settings.defaultVideoResolution,
         videoStillMode: resolvedStill,
-        aspectRatio: prevVid?.data.aspectRatio ?? project.settings.aspectRatio
+        aspectRatioOverride: prevVid?.data.aspectRatioOverride,
+        aspectRatio: prevVid?.data.aspectRatio
       },
       status: persistStatus(prevVid?.status, Boolean(shot.videoAssetId)),
       parentGroupId: 'group-videos'

@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import ElevenLabsVoiceSelect from '@/components/settings/ElevenLabsVoiceSelect.vue'
+import { projectImageProfileId, getImageConfig } from '@/services/ai/runtime'
 import { isElevenLabsTts } from '@/services/ai/elevenLabsTts'
 import { isOpenAiTts, OPENAI_TTS_VOICES, recommendOpenAiVoice } from '@/services/ai/openAiTts'
 import { ltxShotSpeechTooFast } from '@/services/ai/ltxShotPrompt'
 import { nearestVideoDuration, videoDurationCapability, shotDurationWarning } from '@/services/ai/capabilities/video'
 import { isLtxTask, isLtxDesktop, LTX_DESKTOP_AUDIO_RESOLUTIONS, ltxDesktopAudioResolution } from '@/services/ai/ltxDesktopOptions'
-import { isLtxProfile, LTX_DEFAULT_MODEL } from '@/services/ai/ltxOptions'
+import { isLtxProfile } from '@/services/ai/ltxOptions'
 import { t as translate } from '@/i18n'
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useCanvasToolbarMenu } from '@/composables/useCanvasToolbarMenu'
 import { useRouter } from 'vue-router'
 import { Handle, Position, useVueFlow } from '@vue-flow/core'
@@ -17,9 +18,7 @@ import { DRAW_THINGS_PROVIDER, drawThingsSize } from '@/services/ai/drawThingsOp
 import { isNodeRunning } from '@/services/canvas/jobs'
 import { needsPlayReview } from '@/services/canvas/playGate'
 import { cssAspectRatio } from '@/services/canvas/layout'
-import { applyShotVideoModel, applyShotVideoProfile } from '@/services/canvas/videoModel'
 import { videoRequiresStoryboard } from '@/utils/storyboardGate'
-import { stillModeFromNode } from '@/utils/videoStill'
 import { inspectCanvasNode, selectCanvasNode } from '@/services/canvas/canvasBridge'
 import { openLightbox } from '@/composables/useLightbox'
 import ShotRefStrip from '@/components/canvas/ShotRefStrip.vue'
@@ -27,12 +26,8 @@ import NodeBusyOverlay from '@/components/canvas/NodeBusyOverlay.vue'
 import AssetPicker from '@/components/common/AssetPicker.vue'
 import SentMediaPrompts from './SentMediaPrompts.vue'
 import ImageModelSelect from '@/components/settings/ImageModelSelect.vue'
-import VideoModelSelect from '@/components/settings/VideoModelSelect.vue'
-import H3GenModeSelect from '@/components/settings/H3GenModeSelect.vue'
-import FramePairSlots from '@/components/canvas/FramePairSlots.vue'
 import AspectRatioSeg from '@/components/common/AspectRatioSeg.vue'
 import ImageResolutionSeg from '@/components/common/ImageResolutionSeg.vue'
-import VideoSettingsPopover from '@/components/canvas/VideoSettingsPopover.vue'
 import { pickDocImageResolution, pickDocVideoResolution, videoResolutionChoices, type DocImageResolution } from '@/services/ai/modelOptions'
 import CanvasToolbarIcon from '@/components/canvas/CanvasToolbarIcon.vue'
 import NodeLinkPlus from '@/components/canvas/NodeLinkPlus.vue'
@@ -50,7 +45,6 @@ import {
   type CanvasNodeType,
   type H3VideoGenMode,
   type ID,
-  type VideoGenModel,
   type VideoResolution
 } from '@/types'
 
@@ -74,7 +68,7 @@ const router = useRouter()
 const assets = useAssetsStore()
 const library = useLibraryStore()
 const settings = useSettingsStore()
-const drawThings = computed(() => settings.config.image.provider === DRAW_THINGS_PROVIDER)
+const drawThings = computed(() => getImageConfig().provider === DRAW_THINGS_PROVIDER)
 const toast = useToastStore()
 const mediaUrl = ref('')
 const videoUrl = ref('')
@@ -318,10 +312,7 @@ const isImageNode = computed(
     type.value === 'sceneProps' ||
     type.value === 'scene'
 )
-const videoModel = computed({
-  get: () => normalizeVideoGenModel(nodeMeta.value?.data.videoModel ?? settings.config.defaultVideoModel),
-  set: (v: VideoGenModel) => applyShotVideoModel(props.id, v)
-})
+const videoModel = computed(() => normalizeVideoGenModel(nodeMeta.value?.data.videoModel ?? settings.config.defaultVideoModel))
 const usesLipSync = computed(() => shot.value?.audioMode === 'ltx-lip-sync')
 const resolutionChoices = computed(() => usesLipSync.value
   ? [...LTX_DESKTOP_AUDIO_RESOLUTIONS]
@@ -330,14 +321,11 @@ const resolutionChoices = computed(() => usesLipSync.value
     profile: videoModel.value !== 'h3' && docVideoProfile.value?.provider === 'ltx' || videoModel.value === 'wan-prime' ? null : docVideoProfile.value
   })
 )
-const videoResolution = computed({
-  get: () => {
-    const choices = resolutionChoices.value
-    if (usesLipSync.value) return ltxDesktopAudioResolution(nodeMeta.value?.data.videoResolution ?? project.current?.settings.defaultVideoResolution)
-    if (choices.length) return pickDocVideoResolution(nodeMeta.value?.data.videoResolution ?? project.current?.settings.defaultVideoResolution, choices) || choices[0]
-    return '768p' as VideoResolution
-  },
-  set: (v: VideoResolution) => project.patchCanvasNode(props.id, { videoResolution: v })
+const videoResolution = computed<VideoResolution>(() => {
+  const choices = resolutionChoices.value
+  const preferred = nodeMeta.value?.data.videoResolution ?? project.current?.settings.defaultVideoResolution
+  if (usesLipSync.value) return ltxDesktopAudioResolution(preferred)
+  return pickDocVideoResolution(preferred, choices) || choices[0] || '768p'
 })
 const docVideoProfile = computed(() => {
   const id = nodeMeta.value?.data.videoProfileId || shot.value?.videoProfileId || settings.config.activeVideoId
@@ -345,56 +333,25 @@ const docVideoProfile = computed(() => {
 })
 const imageResolutionChoices = computed(
   () =>
-    settings.config.images.find((item) => item.id === settings.config.activeImageId)?.options?.imageResolutions ||
+    settings.config.images.find((item) => item.id === projectImageProfileId())?.options?.imageResolutions ||
     []
 )
 const imageResolution = computed({
   get: () => pickDocImageResolution(nodeMeta.value?.data.imageResolution, imageResolutionChoices.value) || '2k',
   set: (v: DocImageResolution) => project.patchCanvasNode(props.id, { imageResolution: v })
 })
-const showVideoAudio = computed(() => Boolean(ltxProfile.value) || docVideoProfile.value?.options?.videoAudio === true)
-const lastFrameRequired = computed(() => docVideoProfile.value?.options?.lastFrameRequired === true)
-const generateAudio = computed({
-  get: () => nodeMeta.value?.data.generateAudio ?? Boolean(ltxProfile.value),
-  set: (v: boolean) => project.patchCanvasNode(props.id, { generateAudio: v })
-})
 const nodeAspectRatio = computed({
   get: () => nodeMeta.value?.data.aspectRatio ?? project.current?.settings.aspectRatio ?? '16:9',
   set: (v: AspectRatio) => {
-    project.patchCanvasNode(props.id, { aspectRatio: v })
+    project.patchCanvasNode(props.id, { aspectRatio: v, aspectRatioOverride: true })
     if (type.value === 'shotVideo' && shot.value) project.invalidateShotAssets(shot.value.id, 'video')
     else if ((type.value === 'shotImage' || type.value === 'shotBoard') && shot.value) {
       project.invalidateShotAssets(shot.value.id, 'image')
     }
   }
 })
-const h3GenMode = computed({
-  get: () => normalizeH3GenMode(shot.value?.h3GenMode),
-  set: (v: H3VideoGenMode) => {
-    if (shot.value) project.updateShot(shot.value.id, { h3GenMode: v })
-  }
-})
-const firstFrameId = computed({
-  get: () => (shot.value?.firstFrameAssetId ?? (usesLipSync.value ? shot.value?.lipSyncFrame?.assetId : undefined)),
-  set: (v: ID | undefined) => {
-    if (shot.value) project.updateShot(shot.value.id, { firstFrameAssetId: v, ...(usesLipSync.value && !v ? { lipSyncFrame: undefined } : {}) })
-  }
-})
-const lastFrameId = computed({
-  get: () => shot.value?.lastFrameAssetId,
-  set: (v: ID | undefined) => {
-    if (shot.value) project.updateShot(shot.value.id, { lastFrameAssetId: v })
-  }
-})
+const h3GenMode = computed(() => normalizeH3GenMode(shot.value?.h3GenMode))
 const isH3VideoNode = computed(() => type.value === 'shotVideo' && !ltxProfile.value && videoModel.value !== 'wan-prime')
-const isH3Fl2va = computed(() => isH3VideoNode.value && h3GenMode.value === 'fl2va')
-const videoStillHint = computed(() => {
-  if (type.value !== 'shotVideo') return ''
-  const mode = stillModeFromNode(nodeMeta.value)
-  if (mode === 'identity') return translate('pipelineNode.identityOnly')
-  if (mode === 'keyframe') return translate('pipelineNode.keyframeRequired')
-  return translate('pipelineNode.boardRequired')
-})
 const showPrompt = computed(
   () =>
     type.value === 'shotImage' ||
@@ -491,7 +448,7 @@ const metaLine = computed(() => {
     if (effectiveShotAudioMode(shot.value) === 'ltx-lip-sync') return translate('lipSync.mode')
     return effectiveShotAudioMode(shot.value) === 'tts' ? translate('pipelineNode.postTts') : translate('pipelineNode.h3Voice')
   }
-  const model = settings.config.image.model || translate('pipelineNode.imageGeneration')
+  const model = getImageConfig().model || translate('pipelineNode.imageGeneration')
   const sheet = ['subject', 'prop', 'sceneProps', 'scene'].includes(type.value)
   const imageRatio = drawThings.value && sheet ? '16:9' : ar
   const [width, height] = drawThings.value
@@ -511,7 +468,7 @@ const genLabel = computed(() => {
     return again ? translate('pipelineNode.regenerate') : videoRequiresStoryboard(project.current) ? translate('pipelineNode.generateIllustration') : translate('pipelineNode.generateGrid')
   }
   if (type.value === 'shotFrames') return again ? translate('pipelineNode.redrawFrames') : translate('pipelineNode.drawFrames')
-  if (type.value === 'shotVideo') return again ? translate('pipelineNode.regenerate') : translate('pipelineNode.generateVideo')
+  if (type.value === 'shotVideo') return again ? translate('nodeInspector.regenerateVideo') : translate('pipelineNode.generateVideo')
   if (type.value === 'audio') {
     if (!shot.value || !needsExternalTts(shot.value, project.current)) return ''
     return again ? translate('pipelineNode.regenerate') : translate('pipelineNode.generateNarration')
@@ -586,11 +543,6 @@ const durationOptions = computed(() => durationCapability.value.durations)
 const ltxResume = computed(() => isLtxTask(shot.value?.videoTaskId))
 const shotDurationValue = computed(() => nearestVideoDuration(shot.value?.duration || 5, durationOptions.value))
 const exceedsShotDuration = computed(() => shotDurationWarning(shot.value?.duration, durationCapability.value.max))
-
-function setShotDuration(raw: number) {
-  if (!shot.value) return
-  project.updateShot(shot.value.id, { duration: nearestVideoDuration(raw || shot.value.duration, durationOptions.value) })
-}
 
 const redrawFrameWait = shallowRef<AbortController>()
 
@@ -1035,6 +987,12 @@ function openDetail() {
   inspectCanvasNode(props.id)
 }
 
+async function openVideoSettings() {
+  openDetail()
+  await nextTick()
+  document.querySelector('.insp .insp-params')?.scrollIntoView({ block: 'nearest' })
+}
+
 function previewFull() {
   if (isVideoNode.value && videoUrl.value) openLightbox(videoUrl.value, 'video', title.value)
   else if (mediaUrl.value) openLightbox(mediaUrl.value, 'image', title.value)
@@ -1092,8 +1050,11 @@ const cropStyle = computed(() => ({
           >
             <span>◫</span>{{ $t('pipelineNode.extractFrame') }}
           </button>
+          <button v-if="type === 'shotVideo'" type="button" @click="openVideoSettings">
+            {{ $t('mediaNodes.videoSettings') }}
+          </button>
           <button v-if="genLabel" type="button" :disabled="generating || gateBlocked || !!toolBusy" @click="generateThis">
-            <span>↺</span>{{ hasAsset ? $t('pipelineNode.redraw') : genLabel }}
+            <span>↺</span>{{ isVideoNode || !hasAsset ? genLabel : $t('pipelineNode.redraw') }}
           </button>
           <button
             v-if="type === 'shotVideo' && isH3VideoNode"
@@ -1287,18 +1248,8 @@ const cropStyle = computed(() => ({
       {{ $t('ltx.speechTooFast', { seconds: shotDurationValue }) }}
     </p>
     <transition name="float-down">
-      <div v-if="selected && panelOpen && showPrompt && !cropOn && !trimOn" class="prompt nodrag nowheel" @pointerdown.stop @mousedown.stop @click.stop>
+      <div v-if="selected && panelOpen && type !== 'shotVideo' && showPrompt && !cropOn && !trimOn" class="prompt nodrag nowheel" @pointerdown.stop @mousedown.stop @click.stop>
       <SentMediaPrompts :prompts="nodeMeta?.data.sentMediaPrompts" />
-      <div v-if="type === 'shotVideo' && !usesLipSync" class="prompt-tools">
-        <button
-          type="button"
-          class="opt"
-          :disabled="generating || gateBlocked || !!toolBusy || optimizingPrompt"
-          @click="optimizePrompt"
-        >
-          {{ optimizingPrompt ? $t('common.optimizing') : $t('common.optimizePrompt') }}
-        </button>
-      </div>
       <div v-if="type === 'subject' && subject" class="voice-sec">
         <div class="voice-sec-head">
           <span class="voice-sec-title">{{ $t('pipelineNode.characterVoice') }}</span>
@@ -1315,7 +1266,8 @@ const cropStyle = computed(() => ({
           v-if="isElevenLabsTts(settings.config.tts)"
           :model-value="subject.elevenLabsVoiceId || ''"
           :name="subject.name"
-          :description="voicePromptText"
+          :subject-id="subject.id"
+          :description="[voicePromptText, subject.description, subject.role].filter(Boolean).join(' ')"
           :used-voice-ids="project.current?.subjects?.flatMap((other) => other.id !== subject?.id && other.elevenLabsVoiceId ? [other.elevenLabsVoiceId] : [])"
           @update:model-value="project.updateSubject(subject.id, { elevenLabsVoiceId: $event })"
         />
@@ -1395,7 +1347,6 @@ const cropStyle = computed(() => ({
           @input="endFramePromptValue = ($event.target as HTMLTextAreaElement).value"
         />
       </div>
-      <p v-else-if="usesLipSync" class="hint">{{ $t('lipSync.promptHint') }}</p>
       <textarea
         v-else
         rows="12"
@@ -1403,23 +1354,10 @@ const cropStyle = computed(() => ({
         :placeholder="promptHint"
         @input="promptValue = ($event.target as HTMLTextAreaElement).value"
       />
-      <H3GenModeSelect v-if="isH3VideoNode" v-model="h3GenMode" />
-      <p v-if="usesLipSync" class="hint">{{ $t('lipSync.singleSpeaker') }}</p>
-      <p v-if="usesLipSync && shot?.imageAssetId && !shot.firstFrameAssetId && !shot.lipSyncFrame" class="hint">
-        {{ $t('lipSync.smallFaceHint') }}
-      </p>
-      <FramePairSlots
-        v-if="isH3Fl2va || ltxProfile"
-        v-model:first-id="firstFrameId"
-        v-model:last-id="lastFrameId"
-        :first-only="usesLipSync"
-        :last-required="lastFrameRequired"
-        :first-hint="usesLipSync ? $t(shot?.firstFrameAssetId ? 'lipSync.smallFaceHint' : 'lipSync.speakerFrameHint') : shot?.imageAssetId ? $t('common.useShotImage') : $t('common.chooseFirstFrame')"
-      />
       <ShotRefStrip
-        v-else-if="shot && (type === 'shotBoard' || type === 'shotImage' || type === 'shotVideo')"
+        v-if="shot && (type === 'shotBoard' || type === 'shotImage')"
         :shot="shot"
-        :mode="type === 'shotVideo' ? 'video' : type === 'shotBoard' ? 'board' : 'image'"
+        :mode="type === 'shotBoard' ? 'board' : 'image'"
       />
       <ShotRefStrip
         v-else-if="type === 'subject' || type === 'prop' || type === 'sceneProps' || type === 'scene'"
@@ -1427,14 +1365,7 @@ const cropStyle = computed(() => ({
       />
       <div class="prompt-foot">
         <ImageModelSelect v-if="isImageNode || isFrameNode || type === 'prop'" />
-        <VideoModelSelect
-          v-else-if="type === 'shotVideo'"
-          v-model="videoModel"
-          :profile-id="nodeMeta?.data.videoProfileId"
-          @select-profile="(id) => applyShotVideoProfile(props.id, id)"
-        />
-        <span v-if="type === 'shotVideo' && videoStillHint" class="still-hint">{{ videoStillHint }}</span>
-        <span v-else>{{ metaLine }}</span>
+        <span>{{ metaLine }}</span>
         <AspectRatioSeg
           v-if="type === 'shotBoard' || type === 'shotImage' || type === 'shotFrames'"
           v-model="nodeAspectRatio"
@@ -1444,23 +1375,6 @@ const cropStyle = computed(() => ({
           v-if="(isImageNode || isFrameNode) && !drawThings && imageResolutionChoices.length"
           v-model="imageResolution"
           :choices="imageResolutionChoices"
-        />
-        <VideoSettingsPopover
-          v-if="type === 'shotVideo' && shot"
-          :resolution="videoResolution"
-          :resolutions="resolutionChoices"
-          :aspect="nodeAspectRatio"
-          :duration="shotDurationValue"
-          :durations="durationOptions"
-          :ltx-model="ltxProfile ? ltxProfile.workflowId || LTX_DEFAULT_MODEL : undefined"
-          :ltx-desktop="isLtxDesktop(ltxProfile)"
-          :show-audio="showVideoAudio && !usesLipSync"
-          :lip-sync="usesLipSync"
-          :audio="generateAudio"
-          @update:resolution="videoResolution = $event"
-          @update:aspect="nodeAspectRatio = $event"
-          @update:duration="setShotDuration($event)"
-          @update:audio="generateAudio = $event"
         />
         <button
           v-if="genLabel"
@@ -1481,8 +1395,9 @@ const cropStyle = computed(() => ({
     <AssetPicker
       :open="pickerOpen"
       kind="image"
-      :title="$t('pipelineNode.useExistingResult', { p0: kindLabel || $t('pipelineNode.thisNode') })"
+      :title="type === 'subject' ? $t('productionChanges.selectCharacterReference') : $t('pipelineNode.useExistingResult', { p0: kindLabel || $t('pipelineNode.thisNode') })"
       show-library
+      :allow-upload="type === 'subject'"
       default-tab="page"
       :selected-ids="assetId ? [assetId] : []"
       @close="pickerOpen = false"

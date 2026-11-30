@@ -41,7 +41,7 @@ export const studioAgentTools = {
   set_visual_style: canvasTool('Apply the confirmed visual style to the project for future characters, locations and shots. Put only the confirmed style in text. Do not rewrite the script or generate assets.', { text }),
   generate_storyboard: canvasTool('Legacy tool name for writing the complete script. Use extract_cast to break it into nodes.', {}),
   approve_play: canvasTool('Approve the script after user confirmation so downstream generation can proceed.', {}),
-  revise_shot: canvasTool('Revise the image, video prompt, voiceover or duration of one storyboard shot.', {
+  revise_shot: canvasTool('Revise one storyboard shot by shot ID. Use voiceover for dialogue edits or translations, including changes requested on a narration node.', {
     shotId,
     visualPrompt: visualPrompt.optional(),
     imagePrompt: imagePrompt.optional(),
@@ -79,7 +79,7 @@ export const studioAgentTools = {
   delete_node: canvasTool('Remove one freeform image or video node.', { nodeId }),
   arrange_canvas: canvasTool('Rearrange the canvas.', {}),
   check_project: canvasTool('Inspect missing project elements without generating new content.', {}),
-  update_node: canvasTool('Edit an image or video node, or replace the full prompt of subject:<id> or scene:<id> in text. Use run_node to generate after editing. Do not re-extract the script.', {
+  update_node: canvasTool('Edit an image or video node, or replace the full prompt of subject:<id> or scene:<id> in text. Use revise_shot for storyboard shots and narration nodes. Use run_node to generate after editing. Do not re-extract the script.', {
     nodeId,
     text: text.optional(),
     nodeLabel: nodeLabel.optional(),

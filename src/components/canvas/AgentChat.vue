@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { projectImageProfileId } from '@/services/ai/runtime'
 import { runEnterShortcut } from '@/utils/enterShortcut'
 import { t as translate, uiPunctuation } from '@/i18n'
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
@@ -280,13 +281,14 @@ async function clearImportedSkill() {
 const currentAspectRatio = computed<AspectRatio>(
   () => project.current?.settings?.aspectRatio || '16:9'
 )
+const currentImageProfileId = computed(() => projectImageProfileId())
 const imageProfiles = computed(() => settings.config.images ?? [])
 const videoProfiles = computed(() => settings.config.videos ?? [])
 const comfyImages = computed(() => imageProfiles.value.filter(p => p.adapter?.type === 'comfyui-prompt' && p.adapter.workflowTemplate))
 const comfyVideos = computed(() => videoProfiles.value.filter(p => p.adapter?.type === 'comfyui-prompt' && p.adapter.workflowTemplate))
 const activeImage = computed(
   () =>
-    imageProfiles.value.find((p) => p.id === settings.config.activeImageId) ||
+    imageProfiles.value.find((p) => p.id === currentImageProfileId.value) ||
     imageProfiles.value[0]
 )
 const activeVideo = computed(
@@ -334,7 +336,8 @@ function pickAspectRatio(value: AspectRatio) {
 }
 
 function pickImage(id: string) {
-  settings.selectImage(id)
+  if (!project.current || !id) return
+  project.setSettings({ imageProfileId: id, imageModelOverride: undefined })
 }
 
 function pickVideo(id: string) {
@@ -893,7 +896,7 @@ function visibleRows(rows: TraceRow[]) {
               </div>
               <div v-if="prefTab === 'comfyui'" class="pref-comfy">
                 <label>{{ $t('agentWorkspace.imageWorkflow') }}
-                  <select class="pref-select" :disabled="!comfyImages.length" :value="comfyImages.some(p => p.id === settings.config.activeImageId) ? settings.config.activeImageId : ''" @change="pickImage(($event.target as HTMLSelectElement).value)">
+                  <select class="pref-select" :disabled="!comfyImages.length" :value="comfyImages.some(p => p.id === currentImageProfileId) ? currentImageProfileId : ''" @change="pickImage(($event.target as HTMLSelectElement).value)">
                     <option value="" disabled>{{ comfyImages.length ? $t('agentWorkspace.chooseImageWorkflow') : $t('agentWorkspace.noImageWorkflow') }}</option>
                     <option v-for="p in comfyImages" :key="p.id" :value="p.id">{{ p.name }}</option>
                   </select>

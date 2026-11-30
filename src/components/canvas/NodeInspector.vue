@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { projectImageProfileId, getImageConfig } from '@/services/ai/runtime'
 import { isElevenLabsTts } from '@/services/ai/elevenLabsTts'
 import { isOpenAiTts } from '@/services/ai/openAiTts'
 import { ltxShotSpeechTooFast } from '@/services/ai/ltxShotPrompt'
@@ -277,6 +278,7 @@ const nodeAspectRatio = computed({
     }
     project.patchCanvasNode(node.id, {
       aspectRatio: v,
+      aspectRatioOverride: true,
       ...(node.type === 'imageGen' || node.type === 'videoGen'
         ? { outputAssetId: undefined, videoTaskId: undefined }
         : {})
@@ -323,7 +325,7 @@ const docVideoProfile = computed(() => {
 })
 const imageResolutionChoices = computed(
   () =>
-    settings.config.images.find((item) => item.id === settings.config.activeImageId)?.options?.imageResolutions ||
+    settings.config.images.find((item) => item.id === projectImageProfileId())?.options?.imageResolutions ||
     []
 )
 const imageResolution = computed({
@@ -437,7 +439,7 @@ async function redrawFrame(which: 'start' | 'end') {
 
 const canRun = computed(() => {
   if (running.value || gateBlocked.value) return false
-  const image = settings.config.image
+  const image = getImageConfig()
   if (props.node?.type === 'imageGen' && image.provider === DRAW_THINGS_PROVIDER &&
     drawThingsInputError(image.model, inspectorRefIds.value.length, isDrawThingsGrpc(image.baseUrl))) return false
   if (props.node?.type === 'export' || props.node?.type === 'final') {
@@ -1095,11 +1097,11 @@ async function optimizeVideoPrompt() {
           <option value="orbit">{{ $t('common.cameraOrbit') }}</option>
         </select>
         <p
-          v-if="shot && project.current && stillModeForShot(shot, project.current) === 'storyboard' && !isH3Fl2va && !shot.boardAssetId"
+          v-if="shot && project.current && stillModeForShot(shot, project.current) === 'storyboard' && !ltxProfile && !isH3Fl2va && !shot.boardAssetId"
           class="err"
         >{{ $t('nodeInspector.needsBoard') }}</p>
         <p
-          v-else-if="shot && project.current && stillModeForShot(shot, project.current) === 'keyframe' && !isH3Fl2va && !shot.imageAssetId"
+          v-else-if="shot && project.current && stillModeForShot(shot, project.current) === 'keyframe' && !ltxProfile && !isH3Fl2va && !shot.imageAssetId"
           class="err"
         >{{ $t('nodeInspector.needsGrid') }}</p>
         <p v-else-if="isH3Fl2va && lastFrameRequired && shot && !shot.lastFrameAssetId" class="err">
@@ -1121,7 +1123,7 @@ async function optimizeVideoPrompt() {
         v-model:last-id="lastFrameId"
         :first-only="usesLipSync"
         :last-required="lastFrameRequired"
-        :first-hint="usesLipSync ? $t(shot?.firstFrameAssetId ? 'lipSync.smallFaceHint' : 'lipSync.speakerFrameHint') : node.type === 'shotVideo' && shot?.imageAssetId ? $t('common.useShotImage') : ''"
+        :first-hint="usesLipSync ? $t(shot?.firstFrameAssetId ? 'lipSync.smallFaceHint' : 'lipSync.speakerFrameHint') : ltxProfile ? $t('productionChanges.ltxSingleFrame') : node.type === 'shotVideo' && shot?.imageAssetId ? $t('common.useShotImage') : ''"
       />
       <ShotRefStrip
         v-else-if="shot && (node.type === 'shotBoard' || node.type === 'shotImage' || node.type === 'shotVideo')"
@@ -1261,6 +1263,9 @@ async function optimizeVideoPrompt() {
           :duration="inspectorDuration"
           :durations="inspectorDurations"
           :ltx-model="ltxProfile ? ltxProfile.workflowId || LTX_DEFAULT_MODEL : undefined"
+          ltx-cinema
+          :inherit-aspect="Boolean(node?.data.aspectRatio)"
+          @reset:aspect="project.patchCanvasNode(node!.id, { aspectRatio: undefined, aspectRatioOverride: undefined })"
           :ltx-desktop="isLtxDesktop(ltxProfile)"
           :show-audio="showVideoAudio && !usesLipSync"
           :lip-sync="usesLipSync"

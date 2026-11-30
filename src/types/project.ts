@@ -81,6 +81,7 @@ export interface Shot {
   audioDescription: string
   /** 내레이션 원고 또는 자막 텍스트. */
   voiceover: string
+  originalVoiceover?: string
   /** H3 자체 대사나 화면 밖 음성, 후반 TTS 또는 음성 없음. */
   audioMode?: ShotAudioMode
   /** 생성 작업과 영상 에셋에 각각 연결된 립싱크 WAV 길이(초). */
@@ -332,6 +333,8 @@ export interface CaptionStyle {
 
 /** 프로젝트 설정. */
 export interface ProjectSettings {
+  imageProfileId?: string
+  imageModelOverride?: string
   dialogueLanguage?: DialogueLanguage
   aspectRatio: AspectRatio
   width: number

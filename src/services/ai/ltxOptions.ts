@@ -10,6 +10,10 @@ export function isLtxProfile(profile?: { provider?: string; baseUrl?: string }) 
   return profile?.provider === 'ltx' || isLtxDesktop(profile)
 }
 
+export function ltxGenerationAspect(aspect: string | undefined): '16:9' | '9:16' | undefined {
+  return aspect === "21:9" ? "16:9" : aspect === "16:9" || aspect === "9:16" ? aspect : undefined
+}
+
 export function ltxDuration(raw: number, model?: string, resolution?: string) {
   return ltxDurationOptions(model, resolution).reduce((best, option) =>
     Math.abs(option - raw) < Math.abs(best - raw) ? option : best

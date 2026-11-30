@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { t as translate } from '@/i18n'
+import { confirmAction } from '@/utils/confirmAction'
 import { dialogueLanguage } from '@/utils/dialogueLanguage'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useProjectStore, useSettingsStore } from '@/stores'
@@ -8,6 +10,7 @@ import { recommendElevenLabsVoice, type ElevenLabsVoice } from '@/services/ai/el
 const props = defineProps<{
   modelValue: string
   name?: string
+  subjectId?: string
   description?: string
   usedVoiceIds?: string[]
 }>()
@@ -26,8 +29,19 @@ const adding = ref(false)
 const error = ref('')
 let controller: AbortController | undefined
 
-const recommended = computed(() =>
-  recommendElevenLabsVoice(props.description, results.value, new Set(props.usedVoiceIds), language.value))
+const recommendationPreview = ref<string>()
+const recommended = computed(() => {
+  const taken = new Set(props.usedVoiceIds)
+  for (const subject of project.current?.subjects ?? []) {
+    if (subject.id === props.subjectId) break
+    if (subject.kind !== 'person' || subject.elevenLabsVoiceId) continue
+    const candidate = recommendElevenLabsVoice(
+      [subject.voicePrompt, subject.description, subject.role].filter(Boolean).join(' '), results.value, taken, language.value
+    )
+    if (candidate) taken.add(candidate.id)
+  }
+  return recommendElevenLabsVoice(props.description, results.value, taken, language.value)
+})
 const options = computed(() => {
   const items = new Map(results.value.map((voice) => [voice.id, voice]))
   if (props.modelValue && !items.has(props.modelValue)) {
@@ -42,6 +56,7 @@ async function load(cursor?: string) {
   controller = request
   busy.value = true
   error.value = ''
+  recommendationPreview.value = undefined
   if (!cursor) {
     results.value = []
     next.value = undefined
@@ -65,6 +80,7 @@ async function selectVoice(id: string) {
     emit('update:modelValue', id)
     return
   }
+  if (!await confirmAction(translate('productionChanges.confirmSharedVoice', { voice: voice.name }))) return
   adding.value = true
   error.value = ''
   try {
@@ -100,7 +116,7 @@ onBeforeUnmount(() => controller?.abort())
 <template>
   <div class="eleven-voice nodrag nowheel">
     <label>
-      {{ $t(name !== undefined ? 'openAiTts.characterVoice' : 'common.voice') }}
+      {{ $t(name !== undefined ? 'productionChanges.elevenLabsVoice' : 'common.voice') }}
       <select :value="modelValue" :disabled="adding" @change="onSelect">
         <option value="">
           {{ $t('openAiTts.automaticVoice') }}
@@ -113,7 +129,7 @@ onBeforeUnmount(() => controller?.abort())
       <p v-if="!key">{{ $t('elevenLabs.missingKey') }}</p>
       <template v-else>
         <select v-model="source" :disabled="adding" :aria-label="$t('elevenLabs.source')">
-          <option value="library">{{ $t('elevenLabs.library') }}</option>
+          <option value="library">{{ $t('productionChanges.voiceLibrary', { language: $t(`dialogueLanguage.${language}`) }) }}</option>
           <option value="account">{{ $t('elevenLabs.account') }}</option>
         </select>
         <p v-if="source === 'library'">{{ $t('elevenLabs.sharedVoiceHint') }}</p>
@@ -128,8 +144,12 @@ onBeforeUnmount(() => controller?.abort())
           v-if="name !== undefined && recommended && recommended.id !== modelValue"
           type="button"
           :disabled="adding"
-          @click="selectVoice(recommended.id)"
+          @click="recommendationPreview = recommended.id"
         >{{ $t('elevenLabs.useRecommendation', { voice: recommended.name }) }}</button>
+        <button v-if="recommended && recommendationPreview === recommended.id" type="button" :disabled="adding"
+          @click="selectVoice(recommended.id)">
+          {{ $t('productionChanges.confirmRecommendation', { voice: recommended.name }) }}
+        </button>
         <button v-if="next" type="button" :disabled="busy" @click="load(next)">{{ $t('elevenLabs.more') }}</button>
       </template>
     </template>

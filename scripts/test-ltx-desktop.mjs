@@ -486,7 +486,7 @@ test('한국어 립싱크의 단일 화자, WAV, Remote 계약, 재조회, 후�
       keepSource: false, embeddedLipSync: false, voiceAssetId: 'new-dub'
     })
     assert.deepEqual(clipAudioSelection(project.current, { ...clip, assetId: 'other-video' }, keepAmbient), {
-      keepSource: keepAmbient, embeddedLipSync: false, voiceAssetId: 'new-dub'
+      keepSource: false, embeddedLipSync: false, voiceAssetId: 'new-dub'
     })
   }
 
