@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -209,6 +210,7 @@ test('저장된 스타일 표시명으로 캐릭터·장면·스토리보드를 
   const settings = loadSettings(context)
   settings.patchLlm({ apiKey: 'test-openai' })
   const prompts = []
+  let shotPromptHash
   const shot = {
     title: '벽시계 아래', subjectNames: ['지우'], sceneName: '역 대합실',
     visualPrompt: 'Early light slants over pale floor tiles.', duration: 6,
@@ -220,6 +222,7 @@ test('저장된 스타일 표시명으로 캐릭터·장면·스토리보드를 
     const { messages } = JSON.parse(init.body)
     const system = messages.find(({ role }) => role === 'system').content
     prompts.push(system)
+    if (system.includes("You are the film storyboard team")) shotPromptHash = createHash("sha256").update(JSON.stringify(messages)).digest("hex")
     const answer = system.includes('Extract only physical filming locations')
       ? { h3Aesthetic: 'Layered transparent washes and a soft gray palette.', scenes: [{ name: '역 대합실', description: '천장이 높고 회색 타일 바닥이 펼쳐진 공간이에요.', mainAnchor: '벽시계', lighting: '새벽빛' }] }
       : system.includes('소품만 추출')
@@ -236,8 +239,8 @@ test('저장된 스타일 표시명으로 캐릭터·장면·스토리보드를 
     content: '# 새벽 역\n\n## 장면 1 | 역 대합실\n\n지우가 벽시계 아래에 멈춰 선다.\n\n**지우:** 아직 늦지 않았어.',
     style: '🖌 수채화',
     shotDuration: 6,
-    maxShotDuration: 10,
-    allowedShotDurations: [2, 3, 4, 5, 6, 8, 10],
+    maxShotDuration: 15,
+    allowedShotDurations: Array.from({ length: 15 }, (_, i) => i + 1),
     aspectRatio: '16:9',
     mode: 'extract'
   }
@@ -253,7 +256,10 @@ test('저장된 스타일 표시명으로 캐릭터·장면·스토리보드를 
     existingSubjects: subjects,
     existingScenes: scenes
   })).result.shots
-  assert.ok(prompts.some((prompt) => prompt.includes('allows at most 10 seconds per shot') && prompt.includes('2, 3, 4, 5, 6, 8, 10')))
+  assert.ok(prompts.some((prompt) => prompt.includes('allows at most 15 seconds per shot') && prompt.includes('13, 14, 15')))
+  assert.equal(shotPromptHash, "51cd19a49a0a68f2fcfc852d0b9accccee00c33189a7187fe10e973f2a5eb432")
+  assert.equal(shots.length, 1)
+  assert.equal(shots[0].videoPrompt, shot.videoPrompt + "\nCast: 지우. Match stable appearance to each reference. Include only this cast.")
   assert.equal(shots[0].title, '벽시계 아래')
   assert.match(shots[0].visualPrompt, /Watercolor/)
   assert.match(shots[0].voiceover, /아직 늦지 않았어/)
