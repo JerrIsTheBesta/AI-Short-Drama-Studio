@@ -207,7 +207,7 @@ async function realMinimaxMusic(prompt: string, model: string): Promise<MusicGen
   const audio = data.data?.audio ?? data.audio
   const status = data.data?.status
   if (status === 1) {
-    throw new Error('[music] 배경음악을 합성하고 있습니다. 잠시 후 다시 시도하세요.')
+    throw new Error('[music] 배경음악을 합성하고 있습니다. 잠시 후 다시 시도해 주세요.')
   }
   if (!audio) {
     throw new Error(`[music] 응답에 오디오가 없습니다. ${raw.slice(0, 240)}`)

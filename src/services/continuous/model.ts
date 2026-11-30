@@ -229,7 +229,7 @@ function formatPlanError(error: z.ZodError): string {
 
 function normalizeCapturePlan(raw: unknown) {
   const root = asRecord(restoreLeetKeys(raw))
-  if (!root) throw Error('계획을 JSON 객체로 받지 못했어요. title, aesthetic, assets, scenes를 포함해야 해요.')
+  if (!root) throw Error('계획을 JSON 객체로 받지 못했습니다. title, aesthetic, assets, scenes를 포함해야 합니다.')
   const body = planBody(root)
   const assets = normalizeAssets(body)
   const scenes = normalizeScenes(body, assets)
