@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { dialogueLanguage } from '@/utils/dialogueLanguage'
+import { useProjectStore } from '@/stores'
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { desktop, isDesktop } from '@/services/desktop'
 import { elevenLabsRequest } from '@/services/ai/elevenLabsDesktop'
 
+const project = useProjectStore()
 const props = defineProps<{ profileId: string; model: string; encryptedKey?: string }>()
 const emit = defineEmits<{ 'update:encryptedKey': [key: string | undefined] }>()
 const keyInput = ref('')
@@ -52,7 +55,7 @@ async function check() {
   status.value = ''
   try {
     const { creditsRemaining } = await elevenLabsRequest(props.encryptedKey, {
-      kind: 'connection', model: props.model
+      kind: 'connection', model: props.model, language: dialogueLanguage(project.current?.settings.dialogueLanguage)
     }, request.signal)
     status.value = creditsRemaining === undefined ? t('elevenLabs.connected')
       : t('elevenLabs.connectedCredits', { count: creditsRemaining.toLocaleString() })

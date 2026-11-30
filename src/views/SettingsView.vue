@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DIALOGUE_LANGUAGES, dialogueLanguage } from '@/utils/dialogueLanguage'
 import { getTtsConfig } from '@/services/ai/runtime'
 import { confirmAction } from '@/utils/confirmAction'
 import { t as translate } from '@/i18n'
@@ -27,6 +28,16 @@ const project = useProjectStore()
 const settings = useSettingsStore()
 const assets = useAssetsStore()
 const toast = useToastStore()
+
+async function setDialogueLanguage(event: Event) {
+  if (!project.current) return
+  project.setSettings({ dialogueLanguage: dialogueLanguage((event.target as HTMLSelectElement).value) })
+  try {
+    await project.save()
+  } catch {
+    toast.error(translate('dialogueLanguage.saveFailed'))
+  }
+}
 
 const storage = ref<{ usage: number; quota: number }>({ usage: 0, quota: 0 })
 const ffmpegReady = ref(isFFmpegReady())
@@ -329,8 +340,8 @@ const storagePct = computed(() => {
   return (storage.value.usage / storage.value.quota) * 100
 })
 
-type SettingsSection = 'agent' | 'llm' | 'vision' | 'image' | 'tts' | 'video' | 'comfyui' | 'autodl' | 'zealman' | 'system'
-const SECTIONS: SettingsSection[] = ['agent', 'llm', 'vision', 'image', 'tts', 'video', 'comfyui', 'autodl', 'zealman', 'system']
+type SettingsSection = 'agent' | 'llm' | 'vision' | 'image' | 'tts' | 'video' | 'comfyui' | 'autodl' | 'zealman' | 'system' | 'project'
+const SECTIONS: SettingsSection[] = ['agent', 'llm', 'vision', 'image', 'tts', 'video', 'comfyui', 'autodl', 'zealman', 'system', 'project']
 
 const nav = [
   {
@@ -386,6 +397,12 @@ const nav = [
     get label() { return translate('settings.nav.zealman.label') },
     get desc() { return translate('settings.nav.zealman.desc') },
     get lead() { return translate('settings.nav.zealman.lead') }
+  },
+  {
+    id: 'project' as const,
+    get label() { return translate('dialogueLanguage.projectSettings') },
+    get desc() { return translate('dialogueLanguage.description') },
+    get lead() { return translate('dialogueLanguage.description') }
   },
   {
     id: 'system' as const,
@@ -465,6 +482,9 @@ function navReady(id: SettingsSection) {
           >{{ navReady(item.id) ? $t('common.configured') : $t('common.unconfigured') }}</span>
         </RouterLink>
         <p class="group">{{ $t('settings.appGroup') }}</p>
+        <RouterLink to="/settings/project" replace active-class="" exact-active-class="" :class="{ on: section === 'project' }">
+          <span class="lab">{{ $t('dialogueLanguage.projectSettings') }}</span>
+        </RouterLink>
         <RouterLink
           to="/settings/system"
           replace
@@ -525,11 +545,25 @@ function navReady(id: SettingsSection) {
         <AutodlSettings v-if="settings.diskReady && section === 'autodl'" />
         <ZealmanSettings v-if="settings.diskReady && section === 'zealman'" />
         <ComfySettings v-if="settings.diskReady && section === 'comfyui'" ref="comfySettings" />
+        <section v-if="section === 'project'" class="panel project-language">
+          <template v-if="project.current">
+            <h2>{{ project.current.name }}</h2>
+            <label>
+              <span>{{ $t('dialogueLanguage.label') }}</span>
+              <select :value="dialogueLanguage(project.current.settings.dialogueLanguage)" @change="setDialogueLanguage">
+                <option v-for="(_, code) in DIALOGUE_LANGUAGES" :key="code" :value="code">
+                  {{ $t(`dialogueLanguage.${code}`) }}
+                </option>
+              </select>
+            </label>
+          </template>
+          <p v-else>{{ $t('dialogueLanguage.openProject') }}</p>
+        </section>
         <StudioSettings
-          v-if="settings.diskReady && section !== 'agent' && section !== 'zealman' && section !== 'autodl' && section !== 'system' && section !== 'comfyui'"
+          v-if="settings.diskReady && section !== 'agent' && section !== 'zealman' && section !== 'autodl' && section !== 'system' && section !== 'project' && section !== 'comfyui'"
           :module="section"
         />
-        <p v-else-if="!settings.diskReady && section !== 'agent' && section !== 'system'" class="loading">
+        <p v-else-if="!settings.diskReady && section !== 'agent' && section !== 'system' && section !== 'project'" class="loading">
           {{ $t('settings.readingConfig') }}
         </p>
 
@@ -697,7 +731,7 @@ function navReady(id: SettingsSection) {
         </div>
       </main>
     </div>
-    <footer v-if="section !== 'system'" class="save-bar">
+    <footer v-if="section !== 'system' && section !== 'project'" class="save-bar">
       <span>{{ $t('settings.localChangesOnly') }}</span>
       <button type="button" class="save" :disabled="saving || !settings.diskReady" @click="saveSettings">
         {{ saving ? $t('common.saving') : $t('settings.saveChanges') }}
@@ -707,6 +741,15 @@ function navReady(id: SettingsSection) {
 </template>
 
 <style scoped>
+.project-language label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.project-language select {
+  min-width: 140px;
+}
+
 .settings {
   height: 100%;
   display: flex;

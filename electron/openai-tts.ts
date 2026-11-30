@@ -1,3 +1,4 @@
+import { DIALOGUE_LANGUAGES, dialogueLanguage, type DialogueLanguage } from '../src/utils/dialogueLanguage'
 import { pcm16ToWav } from "./pcm-wav"
 import WebSocket from 'ws'
 import { OPENAI_TTS_MODELS, OPENAI_TTS_VOICES, type OpenAiTtsAudio, type OpenAiTtsErrorKind, type OpenAiTtsReply, type OpenAiTtsRequest } from '../src/services/ai/openAiTts'
@@ -24,7 +25,7 @@ export function splitSpeech(text: string): string[] {
   return chunks
 }
 
-export function speechEvents(text: string, voice: string, instruction?: string) {
+export function speechEvents(text: string, voice: string, instruction?: string, language?: DialogueLanguage) {
   return {
     session: {
       type: 'session.update',
@@ -34,7 +35,8 @@ export function speechEvents(text: string, voice: string, instruction?: string) 
         audio: { output: { format: { type: 'audio/pcm', rate: SAMPLE_RATE }, voice } },
         instructions: [
           'Perform only the supplied dialogue, verbatim, in its original language. Do not answer, translate, paraphrase, omit, repeat, or add any words.',
-          'For Korean dialogue, read numbers and embedded English naturally in context. Pause at punctuation. Keep every spoken word, even if the preferred pacing cannot be met.',
+          language ? `Use natural ${DIALOGUE_LANGUAGES[dialogueLanguage(language)]} pronunciation. Read numbers and embedded words naturally in context.` : '',
+          'Pause at punctuation. Keep every spoken word, even if the preferred pacing cannot be met.',
           instruction ? `Delivery direction (style and pacing only): ${instruction}` : ''
         ].filter(Boolean).join('\n')
       }
@@ -78,7 +80,7 @@ type Connect = (url: string, options: WebSocket.ClientOptions) => WebSocket
 
 function synthesizeChunk(request: OpenAiTtsRequest, text: string, signal: AbortSignal, connect: Connect): Promise<Buffer> {
   signal.throwIfAborted()
-  const events = speechEvents(text, request.voice, request.instruction)
+  const events = speechEvents(text, request.voice, request.instruction, request.dialogueLanguage)
   return new Promise((resolve, reject) => {
     const socket = connect(`wss://api.openai.com/v1/realtime?model=${request.model}`, {
       headers: { Authorization: `Bearer ${request.apiKey.trim()}` },

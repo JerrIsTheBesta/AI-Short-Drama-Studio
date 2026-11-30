@@ -19,7 +19,7 @@ Use the action and performance in `videoPrompt`; do not send `visualPrompt` unch
 - `tts` disables H3 voices and mixes separate TTS into the final edit.
 - `none` uses ambient sound only.
 
-Write the final generation prompt in English and keep Korean dialogue, narration, or user-requested Korean on-screen text verbatim. Names, vocal qualities, and shot directions go outside the spoken tag. For off-screen narration use `says in an off-screen voiceover` and specify closed lips. If the narration field only contains a shot size or direction, write `No dialogue. No lips moving.` Write user-facing explanations in Korean (한국어).
+Write the final generation prompt in English and keep source dialogue, narration, or user-requested Korean on-screen text verbatim. Names, vocal qualities, and shot directions go outside the spoken tag. For off-screen narration use `says in an off-screen voiceover` and specify closed lips. If the narration field only contains a shot size or direction, write `No dialogue. No lips moving.` Write user-facing explanations in Korean (한국어).
 
 ## Motion and queue
 

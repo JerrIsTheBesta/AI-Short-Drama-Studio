@@ -1,3 +1,4 @@
+import { dialogueLanguagePrompt } from '@/utils/dialogueLanguage'
 import { getAIMode } from '@/services/ai/client'
 import { lookFromScript, lookFromTexts, styleLinesFromPlay } from '@/utils/visualStyle'
 import { planStudioActions } from './aiSdkAgent'
@@ -122,7 +123,7 @@ Available tools:
 { "tool": "set_visual_style", "text": "The user-confirmed visual style, for example stylized 3D animation" }
 { "tool": "generate_storyboard" }
 { "tool": "approve_play" }
-{ "tool": "revise_shot", "shotId": "shot_xxx", "visualPrompt": "Optional still frame or keyframe description in English", "imagePrompt": "Optional final image model prompt in English", "videoPrompt": "English video direction: initial state, trigger, action chain, camera, final framing, and synchronized sound. Preserve Korean dialogue and requested Korean on-screen text", "voiceover": "Optional spoken lines in Korean (한국어), or verbatim when provided", "duration": 5, "cameraMovement": "static|push|pull|pan|tilt|orbit" }
+{ "tool": "revise_shot", "shotId": "shot_xxx", "visualPrompt": "Optional still frame or keyframe description in English", "imagePrompt": "Optional final image model prompt in English", "videoPrompt": "English video direction: initial state, trigger, action chain, camera, final framing, and synchronized sound. Preserve supplied dialogue and requested Korean on-screen text", "voiceover": "Optional spoken lines in the project dialogue language, or verbatim when provided", "duration": 5, "cameraMovement": "static|push|pull|pan|tilt|orbit" }
 { "tool": "generate_sheet", "subjectId": "sub_1" }
 { "tool": "generate_scene", "sceneId": "scn_1" }
 { "tool": "generate_shot_board", "shotId": "shot_xxx" }
@@ -415,7 +416,7 @@ export async function runAgentTurn(
       .slice(-8)
       .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }))
     plan = await planStudioActions({
-      system: `${TOOLS_HINT}\n${canvasVisionReady() ? VISION_HINT : ''}\n${skillPack.prompt}${directorManual ? `\n\n${directorManual}` : ''}${restrictToNodes ? `\n\n${NODE_PATH_RULE}` : ''}${memoryText ? `\n\n${memoryText}\nRespect the preferences above when answering or planning.` : ''}`,
+      system: `${TOOLS_HINT}\n${dialogueLanguagePrompt(useProjectStore().current?.settings.dialogueLanguage)}\n${canvasVisionReady() ? VISION_HINT : ''}\n${skillPack.prompt}${directorManual ? `\n\n${directorManual}` : ''}${restrictToNodes ? `\n\n${NODE_PATH_RULE}` : ''}${memoryText ? `\n\n${memoryText}\nRespect the preferences above when answering or planning.` : ''}`,
       messages: [
         {
           role: 'user',
@@ -501,7 +502,7 @@ export async function runAgentTurn(
     replan: getAIMode() === 'real'
       ? async ({ error, completed, remaining, attempt }) => {
           const repaired = await planStudioActions({
-            system: `${TOOLS_HINT}\n\nRecover only the failing step. Return at most 12 replacement steps. Remove tools chosen in error. Explicitly include the original target if it needs retrying. The runtime retains the untouched queue; do not list it again. An empty list stops. Diagnose from the error, successful steps and current canvas. Fill only missing dependencies before retrying. Select the correct tool; regenerating an image does not mean extracting the cast again. Make local input or output-quality fixes only. Allow one retry for a transient error. For auth, budget, content safety or a user decision, return no tools. Preserve completed output and the user's scope.`,
+            system: `${TOOLS_HINT}\n${dialogueLanguagePrompt(useProjectStore().current?.settings.dialogueLanguage)}\n\nRecover only the failing step. Return at most 12 replacement steps. Remove tools chosen in error. Explicitly include the original target if it needs retrying. The runtime retains the untouched queue; do not list it again. An empty list stops. Diagnose from the error, successful steps and current canvas. Fill only missing dependencies before retrying. Select the correct tool; regenerating an image does not mean extracting the cast again. Make local input or output-quality fixes only. Allow one retry for a transient error. For auth, budget, content safety or a user decision, return no tools. Preserve completed output and the user's scope.`,
             messages: [
               ...history.filter((m) => m.role === 'user' || m.role === 'assistant').slice(-8)
                 .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content })),
@@ -524,7 +525,7 @@ export async function runAgentTurn(
     continue: getAIMode() === 'real' && (autonomy !== 'assist' || startsWithInspection)
       ? async ({ completed, results: observedResults, round }) => {
           const next = await planStudioActions({
-            system: `${TOOLS_HINT}\n${canvasVisionReady() ? VISION_HINT : ''}\nThis is observation ${round} in the same task. The tools have actually run. Check the result against the original request. Treat image-tool results as read-only. If editing prompts, cite observed image numbers, identities and features without guessing. For an image question, answer directly. Generate only when the user requested an image or video. Avoid repeating successful steps or expanding scope.`,
+            system: `${TOOLS_HINT}\n${dialogueLanguagePrompt(useProjectStore().current?.settings.dialogueLanguage)}\n${canvasVisionReady() ? VISION_HINT : ''}\nThis is observation ${round} in the same task. The tools have actually run. Check the result against the original request. Treat image-tool results as read-only. If editing prompts, cite observed image numbers, identities and features without guessing. For an image question, answer directly. Generate only when the user requested an image or video. Avoid repeating successful steps or expanding scope.`,
             messages: [
               ...history.filter((m) => m.role === 'user' || m.role === 'assistant').slice(-8)
                 .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content })),
@@ -772,7 +773,7 @@ async function answerQuestion(
   const questionPlan = {
       onlyInspect: canInspect,
       tools: canInspect,
-      system: `You are the Drama Flow Studio canvas assistant. Answer questions about short drama production, image and video generation, and prompts.
+      system: `${dialogueLanguagePrompt(useProjectStore().current?.settings.dialogueLanguage)}\nYou are the Drama Flow Studio canvas assistant. Answer questions about short drama production, image and video generation, and prompts.
 - Answer directly in natural Korean using the polite conversational register. Do not claim to have changed the canvas or return JSON.
 - ${canInspect ? VISION_HINT : 'Image inspection is unavailable. Do not claim to have seen image pixels.'}
 - Use the supplied project state${memoryText ? ' and user preferences' : ''}. Be specific and use short Markdown lists or headings when useful.

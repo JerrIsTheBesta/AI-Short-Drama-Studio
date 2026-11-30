@@ -70,7 +70,7 @@ test('공유 라이브러리에서 한국어와 검색어를 사용하고 요청
   const operation = { kind: 'voices', source: 'library', search: '지연', cursor: '2' }
   const result = await requestElevenLabs('test-key', operation, controller.signal)
   assert.deepEqual(result, {
-    kind: 'voices', next: '3', voices: [{ id: 'fixture', name: 'Voice', korean: true, traits: 'female young soft' }]
+    kind: 'voices', next: '3', voices: [{ id: 'fixture', name: 'Voice', languages: ['ko'], traits: 'female young soft' }]
   })
   fetch.mock.mockImplementationOnce((_url, init) => new Promise((_resolve, reject) => {
     init.signal.addEventListener('abort', () => reject(init.signal.reason), { once: true })
@@ -114,7 +114,7 @@ test('언어 모델의 태그를 줄 앞과 톤 전환 위치로 제한하고 �
     }))
   })
   assert.equal(await directElevenLabsDelivery(text, instruction, delivery),
-    '[calm] 아직이야… [firmly] 정말 몰랐어?\n뒤로 가!')
+    '[calm] 아직이야… 정말 몰랐어?\n[urgently] 뒤로 가!')
   plan = []
   assert.equal(await directElevenLabsDelivery(text, instruction, delivery), text)
   plan = [{ tag: '[calm]' }, { tag: '[firmly]', before: '모르는 대사' }]
@@ -122,16 +122,16 @@ test('언어 모델의 태그를 줄 앞과 톤 전환 위치로 제한하고 �
   const explicit = '[whispers] [Sighs] [calm] [firmly] [slowly]'
   assert.equal(await directElevenLabsDelivery(text, `조용하게 ${explicit}`, delivery), `[whispers] ${text}`)
   assert.equal(await directElevenLabsDelivery('[calm] [slowly] 여기야. [firmly] [angrily] 들어와. [softly] 앉아.'),
-    '[calm] 여기야. [firmly] 들어와. 앉아.')
+    '[calm] 여기야. 들어와. 앉아.')
   assert.equal(fetch.mock.callCount(), 3)
 })
 
 test('한국어 음색 추천에서 기존에 선택한 목소리와 다른 자동 캐스팅을 사용합니다', () => {
   const voices = [
-    { id: 'unavailable', korean: false, traits: 'female young soft' },
-    { id: 'manual', korean: true, traits: 'female young soft' },
-    { id: 'soft', korean: true, traits: 'female young soft' },
-    { id: 'calm', korean: true, traits: 'female young calm' }
+    { id: 'unavailable', languages: ['en'], traits: 'female young soft' },
+    { id: 'manual', languages: ['ko'], traits: 'female young soft' },
+    { id: 'soft', languages: ['ko'], traits: 'female young soft' },
+    { id: 'calm', languages: ['ko'], traits: 'female young calm' }
   ]
   const subjects = [
     { id: 'a', voicePrompt: '젊고 부드러운 여성' },
@@ -153,4 +153,41 @@ test('공유 목소리를 선택하면 계정에 추가해 돌려받은 목소�
   assert.deepEqual(await requestElevenLabs('test-key', {
     kind: 'addVoice', publicUserId: 'owner', voice: 'shared-voice', name: ' 한국어 목소리 '
   }, new AbortController().signal), { kind: 'addVoice', voice: 'account-voice' })
+})
+
+test('일본어 프로젝트의 대사, 음색과 언어 코드를 사용해 립싱크용 WAV를 만듭니다', async (context) => {
+  const shot = { id: 'shot', voiceover: 'ナギ: ここで待っていて。', duration: 2 }
+  const subject = { id: 'nagi', name: 'ナギ', voicePrompt: '차분한 여성' }
+  const project = { settings: { dialogueLanguage: 'ja' }, subjects: [subject], shots: [shot] }
+  const speech = elevenLabsShotSpeech(shot, project)
+  const voices = [
+    { id: 'ko-voice', languages: ['ko'], traits: 'female calm' },
+    { id: 'ja-voice', languages: ['ja'], traits: 'female calm' }
+  ]
+  const voice = recommendProjectElevenLabsVoice(project.subjects, speech.speakerId, voices, '', subject.voicePrompt, speech.dialogueLanguage)
+  assert.equal(voice, 'ja-voice')
+  context.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(new URL(url).pathname, '/v1/text-to-speech/ja-voice')
+    assert.equal(JSON.parse(init.body).language_code, 'ja')
+    assert.equal(JSON.parse(init.body).text, '[calmly] ここで待っていて。')
+    return new Response(new Uint8Array(48_000))
+  })
+  const result = await requestElevenLabs('test-key', {
+    kind: 'speech', model: 'eleven_v4', voice,
+    text: elevenLabsTaggedText(speech.text, '차분하게'), language: speech.dialogueLanguage
+  }, new AbortController().signal)
+  assert.equal(result.kind, 'speech')
+  const wav = result.wav.buffer.slice(result.wav.byteOffset, result.wav.byteOffset + result.wav.byteLength)
+  assert.equal(joinLipSyncWavs([wav]).duration, 1)
+})
+
+test('목소리 라이브러리의 언어 필터가 프로젝트 선택을 따릅니다', async (context) => {
+  context.mock.method(globalThis, 'fetch', async (url) => {
+    assert.equal(new URL(url).searchParams.get('language'), 'ja')
+    return Response.json({ voices: [{ voice_id: 'nagi', name: 'Nagi' }], has_more: false })
+  })
+  const result = await requestElevenLabs('test-key', {
+    kind: 'voices', source: 'library', search: '', language: 'ja'
+  }, new AbortController().signal)
+  assert.deepEqual(result.voices[0].languages, ['ja'])
 })

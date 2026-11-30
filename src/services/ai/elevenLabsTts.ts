@@ -1,3 +1,4 @@
+import { dialogueLanguage, type DialogueLanguage } from '../../utils/dialogueLanguage'
 export const ELEVENLABS_BASE_URL = 'https://api.elevenlabs.io/v1'
 export const ELEVENLABS_MODELS = ['eleven_v4', 'eleven_v4_turbo', 'eleven_v3']
 
@@ -9,7 +10,7 @@ export function isElevenLabsTts(endpoint: { provider?: string; baseUrl: string }
 export interface ElevenLabsVoice {
   id: string
   name: string
-  korean?: boolean
+  languages?: string[]
   traits?: string
   publicUserId?: string
 }
@@ -32,11 +33,12 @@ const traits = [
 ] as const
 
 export function recommendElevenLabsVoice(
-  description = '', voices: ElevenLabsVoice[] = [], excluded: ReadonlySet<string> = new Set()
+  description = '', voices: ElevenLabsVoice[] = [], excluded: ReadonlySet<string> = new Set(),
+  language: DialogueLanguage = dialogueLanguage(undefined)
 ): ElevenLabsVoice | undefined {
   const score = (voice: ElevenLabsVoice) => traits.reduce((total, [input, label, weight]) =>
     total + (input.test(description) && label.test(voice.traits || '') ? weight : 0), 0)
-  return voices.filter((voice) => voice.korean && !excluded.has(voice.id))
+  return voices.filter((voice) => voice.languages?.includes(language) && !excluded.has(voice.id))
     .reduce<ElevenLabsVoice | undefined>((best, voice) => !best || score(voice) > score(best) ? voice : best, undefined)
 }
 
@@ -67,17 +69,17 @@ export function elevenLabsTaggedText(text: string, instruction = ''): string {
 export interface ElevenLabsSpeechRequest {
   text: string
   model_id: string
-  language_code: 'ko'
+  language_code: DialogueLanguage
   voice_settings: { stability: number; similarity_boost: number }
   previous_text?: string
   next_text?: string
 }
 
 export type ElevenLabsOperation =
-  | { kind: 'connection'; model: string }
-  | { kind: 'voices'; source: 'account' | 'library'; search: string; cursor?: string }
+  | { kind: 'connection'; model: string; language?: DialogueLanguage }
+  | { kind: 'voices'; source: 'account' | 'library'; search: string; cursor?: string; language?: DialogueLanguage }
   | { kind: 'addVoice'; voice: string; publicUserId: string; name: string }
-  | { kind: 'speech'; model: string; voice: string; text: string; previousText?: string; nextText?: string }
+  | { kind: 'speech'; model: string; voice: string; text: string; language?: DialogueLanguage; previousText?: string; nextText?: string }
 
 export interface ElevenLabsRequest {
   requestId: string

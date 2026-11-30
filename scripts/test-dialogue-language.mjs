@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict'
+import { after, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { createServer } from 'vite'
+
+const vite = await createServer({
+  configFile: false,
+  envFile: false,
+  resolve: { alias: { '@': fileURLToPath(new URL('../src', import.meta.url)) } },
+  server: { middlewareMode: true, hmr: false }
+})
+after(() => vite.close())
+
+const { dialogueLanguage, dialogueLanguagePrompt } = await vite.ssrLoadModule('/src/utils/dialogueLanguage.ts')
+const { h3SpokenTag, sanitizeDTagContents } = await vite.ssrLoadModule('/src/services/ai/h3Prompt.ts')
+
+test('언어가 없는 기존 프로젝트와 잘못된 설정은 한국어를 사용합니다', () => {
+  assert.equal(dialogueLanguage(undefined), 'ko')
+  assert.equal(dialogueLanguage('constructor'), 'ko')
+  assert.equal(dialogueLanguage('ja'), 'ja')
+  assert.equal(dialogueLanguage('en'), 'en')
+})
+
+test('생성 지시에서 대사 언어와 한국어 설명을 구분하고 기존 대사를 보존합니다', () => {
+  assert.match(dialogueLanguagePrompt('ja'), /spoken dialogue and narration in Japanese/)
+  assert.match(dialogueLanguagePrompt('ja'), /stage directions, and user-facing explanations in natural Korean/)
+  assert.match(dialogueLanguagePrompt('ja'), /Keep supplied lines verbatim/)
+  assert.match(dialogueLanguagePrompt('en'), /spoken dialogue and narration in English/)
+})
+
+test('H3 대사 태그가 대사의 원어를 보존합니다', () => {
+  assert.equal(h3SpokenTag('ここで待っていて。'), '<d>[Japanese] ここで待っていて。</d>')
+  assert.equal(h3SpokenTag('Stay here.'), '<d>[English] Stay here.</d>')
+  assert.equal(h3SpokenTag('여기서 기다려.'), '<d>[Korean] 여기서 기다려.</d>')
+  assert.equal(sanitizeDTagContents('<d>[Chinese] またね。</d>'), '<d>[Japanese] またね。</d>')
+})

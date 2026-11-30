@@ -210,3 +210,16 @@ test('캐릭터 음성 태그, 사용자가 지정한 목소리, 샷 말투를 �
   assert.match(result.instruction, /조용하게/)
   assert.equal(openAiShotSpeech({ ...shot, voiceover: '공지: 11:30에 시작해요.' }, project).text, '공지: 11:30에 시작해요.')
 })
+
+test('일본어 프로젝트의 발음 지시와 원문을 OpenAI Realtime 요청에 전달합니다', async (context) => {
+  const { calls, connect } = await mockRealtime(context)
+  const text = '諦めるのは、まだ早い。'
+  const speech = openAiShotSpeech({ voiceover: `ナギ: ${text}`, duration: 3 }, {
+    settings: { dialogueLanguage: 'ja' }, subjects: [{ name: 'ナギ' }]
+  })
+  await requestOpenAiTts({ ...request, ...speech, voice: request.voice }, new AbortController().signal, connect)
+  const session = calls.find((call) => call.type === 'session.update').session
+  assert.match(session.instructions, /natural Japanese pronunciation/)
+  assert.match(JSON.stringify(calls.find((call) => call.type === 'response.create')), /諦めるのは、まだ早い。/)
+  assert.equal(openAiShotSpeech({ voiceover: '기존 작품' }, { settings: {} }).dialogueLanguage, 'ko')
+})

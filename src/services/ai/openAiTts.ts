@@ -1,3 +1,4 @@
+import type { DialogueLanguage } from '../../utils/dialogueLanguage'
 import { isOfficialOpenAi as isOfficialOpenAiUrl } from './networkAddress'
 export { isOfficialOpenAiUrl }
 export const OPENAI_TTS_MODELS = ['gpt-realtime-2.1-mini', 'gpt-realtime-2.1']
@@ -27,6 +28,7 @@ export interface OpenAiTtsRequest {
   voice: string
   text: string
   instruction?: string
+  dialogueLanguage?: DialogueLanguage
 }
 
 export interface OpenAiTtsAudio {

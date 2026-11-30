@@ -1,4 +1,5 @@
-import { directElevenLabsDelivery, loadKoreanElevenLabsVoices, recommendProjectElevenLabsVoice, type ElevenLabsDeliveryContext } from './elevenLabsDelivery'
+import { DIALOGUE_LANGUAGES, dialogueLanguage, type DialogueLanguage } from '@/utils/dialogueLanguage'
+import { directElevenLabsDelivery, loadElevenLabsVoices, recommendProjectElevenLabsVoice, type ElevenLabsDeliveryContext } from './elevenLabsDelivery'
 import type { ElevenLabsSpeechRequest } from './elevenLabsTts'
 import type { Subject } from '@/types'
 import { elevenLabsRequest } from './elevenLabsDesktop'
@@ -12,6 +13,7 @@ export interface TTSInput {
   text: string
   voice?: string
   language?: 'Chinese' | 'English' | 'Auto'
+  dialogueLanguage?: DialogueLanguage
   /** 읽을 본문과 별도로 자연어로 말투를 지정한다. */
   instruction?: string
   /** 노드에서 모델을 따로 선택할 수 있다. 선택하지 않으면 현재 더빙 설정을 사용한다. */
@@ -163,6 +165,8 @@ function clipText(text: string): string {
 function languageHint(language: string): string | undefined {
   if (language === 'Chinese') return 'zh'
   if (language === 'English') return 'en'
+  if (language === 'Japanese') return 'ja'
+  if (language === 'Korean') return 'ko'
   return undefined
 }
 
@@ -311,15 +315,16 @@ export function compatibleVoice(model: string, requested?: string): string {
 export async function generateSpeech(input: TTSInput): Promise<TTSOutput> {
   const cfg = getTtsConfig()
   const model = input.model?.trim() || cfg.model
+  const projectLanguage = dialogueLanguage(input.dialogueLanguage)
   if (cfg.elevenLabs) {
     if (!input.text.trim()) throw new Error(t('elevenLabsErrors.emptySpeech'))
     if (!cfg.encryptedElevenLabsKey) throw new Error(t('elevenLabs.missingKey'))
     const voiceForSpeech = async () => {
       if (input.voice) return input.voice
       if (!input.speakerId && cfg.voice) return cfg.voice
-      const voices = await loadKoreanElevenLabsVoices(cfg.encryptedElevenLabsKey, input.signal)
+      const voices = await loadElevenLabsVoices(cfg.encryptedElevenLabsKey, projectLanguage, input.signal)
       const voice = recommendProjectElevenLabsVoice(input.subjects ?? [], input.speakerId, voices,
-        cfg.voice, input.delivery?.voiceDescription)
+        cfg.voice, input.delivery?.voiceDescription, projectLanguage)
       if (!voice) throw new Error(t('elevenLabsErrors.invalidVoice'))
       return voice
     }
@@ -328,7 +333,7 @@ export async function generateSpeech(input: TTSInput): Promise<TTSOutput> {
       directElevenLabsDelivery(input.text, input.instruction, input.delivery, input.signal)
     ])
     const { wav, durationMs, request } = await elevenLabsRequest(cfg.encryptedElevenLabsKey, {
-      kind: 'speech', model, voice, text, previousText: input.delivery?.previousText, nextText: input.delivery?.nextText
+      kind: 'speech', model, voice, text, language: projectLanguage, previousText: input.delivery?.previousText, nextText: input.delivery?.nextText
     }, input.signal)
     const blob = new Blob([new Uint8Array(wav)], { type: 'audio/wav' })
     return { blob, mimeType: blob.type, durationMs, model, elevenLabsRequest: request }
@@ -348,7 +353,7 @@ export async function generateSpeech(input: TTSInput): Promise<TTSOutput> {
     input.signal?.addEventListener('abort', cancel, { once: true })
     try {
       const reply = await desktop().openAiTts({
-        requestId, apiKey: cfg.apiKey, model, voice, text: input.text, instruction: input.instruction
+        requestId, apiKey: cfg.apiKey, model, voice, text: input.text, instruction: input.instruction, dialogueLanguage: input.dialogueLanguage
       })
       input.signal?.throwIfAborted()
       if (reply.kind === 'cancelled') throw new DOMException(t('providerRequestErrors.aborted'), 'AbortError')
@@ -366,11 +371,11 @@ export async function generateSpeech(input: TTSInput): Promise<TTSOutput> {
   }
 
   const spoken = clipText(spokenTextOnly(input.text || ''))
-  const text = /[가-힣]/.test(spoken) ? spoken : normalizeForSpeech(spoken)
+  const text = input.dialogueLanguage || /[가-힣]/.test(spoken) ? spoken : normalizeForSpeech(spoken)
   if (!text) throw new Error(t('openAiTtsErrors.emptySpeech'))
 
   const voice = compatibleVoice(model, input.voice || cfg.voice)
-  const language = input.language || detectSpeechLanguage(text)
+  const language = input.dialogueLanguage ? DIALOGUE_LANGUAGES[projectLanguage] : input.language || detectSpeechLanguage(text)
   log(`내레이션 텍스트 ${text.slice(0, 80)}${text.length > 80 ? '…' : ''}  lang=${language}`)
 
   if (!cfg.apiKey) throw new Error(t('openAiTtsErrors.speechKeyRequired'))

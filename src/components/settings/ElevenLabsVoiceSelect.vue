@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { dialogueLanguage } from '@/utils/dialogueLanguage'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { useSettingsStore } from '@/stores'
+import { useProjectStore, useSettingsStore } from '@/stores'
 import { elevenLabsRequest } from '@/services/ai/elevenLabsDesktop'
 import { recommendElevenLabsVoice, type ElevenLabsVoice } from '@/services/ai/elevenLabsTts'
 
@@ -12,6 +13,8 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ 'update:modelValue': [id: string] }>()
 const settings = useSettingsStore()
+const project = useProjectStore()
+const language = computed(() => dialogueLanguage(project.current?.settings.dialogueLanguage))
 const key = computed(() => settings.config.tts.encryptedElevenLabsKey)
 const expanded = ref(false)
 const search = ref('')
@@ -24,7 +27,7 @@ const error = ref('')
 let controller: AbortController | undefined
 
 const recommended = computed(() =>
-  recommendElevenLabsVoice(props.description, results.value, new Set(props.usedVoiceIds)))
+  recommendElevenLabsVoice(props.description, results.value, new Set(props.usedVoiceIds), language.value))
 const options = computed(() => {
   const items = new Map(results.value.map((voice) => [voice.id, voice]))
   if (props.modelValue && !items.has(props.modelValue)) {
@@ -45,7 +48,7 @@ async function load(cursor?: string) {
   }
   try {
     const reply = await elevenLabsRequest(key.value, {
-      kind: 'voices', source: source.value, search: search.value.trim(), cursor
+      kind: 'voices', source: source.value, search: search.value.trim(), cursor, language: language.value
     }, request.signal)
     results.value = cursor ? [...results.value, ...reply.voices] : reply.voices
     next.value = reply.next
@@ -88,7 +91,7 @@ function toggle() {
   if (expanded.value && key.value) void load()
   else controller?.abort()
 }
-watch([key, source], () => {
+watch([key, source, language], () => {
   if (expanded.value) void load()
 })
 onBeforeUnmount(() => controller?.abort())

@@ -94,11 +94,11 @@ export function detectDialogueLanguage(text: string): string {
   return 'English'
 }
 
-/** Keep Korean dialogue in its own language tag and preserve the existing Chinese format. */
+/** 대사의 원어에 맞는 태그를 사용한다. */
 export function h3SpokenTag(spoken: string): string {
   const line = sanitizeDialogue(spoken)
   if (!line) return ''
-  const language = detectDialogueLanguage(line) === 'Korean' ? 'Korean' : 'Chinese'
+  const language = detectDialogueLanguage(line)
   return `<d>[${language}] ${line}</d>`
 }
 
@@ -192,20 +192,20 @@ export function stripCjkOutsideSpokenTags(text: string): string {
   return cleaned.replace(/__H3KEEP(\d+)__/g, (_, i) => held[Number(i)] || '')
 }
 
-function looksLikeSpokenDialogue(text: string): boolean {
+function looksLikeSpokenDialogue(text: string, explicit = false): boolean {
   const line = String(text || '').trim()
   if (!line || isPlaceholderSpokenLine(line) || looksLikeShotDirection(line)) return false
-  if (line.length > 48) return false
-  if (line.length >= 40 && !/[！？!?]/.test(line)) return false
+  if (!explicit && line.length > 48) return false
+  if (!explicit && line.length >= 40 && !/[！？!?]/.test(line)) return false
   if (/图\s*\d+|Camera language|Performance direction|时长|画风|场记|integrated_multimodal|Reference pictures/i.test(line)) {
     return false
   }
-  return /[\u3400-\u9fff]/.test(line)
+  return (explicit ? /\p{L}/u : /[\u3040-\u30ff\u3400-\u9fff가-힣]/).test(line)
 }
 
 function sanitizeDialogue(text: string): string {
   const spoken = spokenTextOnly(text)
-  const source = detectDialogueLanguage(spoken) === 'Korean' ? spoken : normalizeForSpeech(spoken)
+  const source = detectDialogueLanguage(spoken) === 'Chinese' ? normalizeForSpeech(spoken) : spoken
   const line = stripSpokenStageDirection(
     source
       .replace(/<\/?d>/gi, '')
@@ -214,7 +214,7 @@ function sanitizeDialogue(text: string): string {
     .replace(/\s+/g, ' ')
     .trim()
   if (!line || isPlaceholderSpokenLine(line) || looksLikeShotDirection(line)) return ''
-  if (!looksLikeSpokenDialogue(line)) return ''
+  if (!looksLikeSpokenDialogue(line, true)) return ''
   return line
 }
 
@@ -225,9 +225,9 @@ export function sanitizeDTagContents(text: string): string {
       const line = sanitizeDialogue(inner)
       if (!line) return ''
       const meta = String(bracket || '').trim()
-      if (detectDialogueLanguage(line) === 'Korean') return `<d>[Korean] ${line}</d>`
-      if (/^\[Chinese\b/i.test(meta) && /,/.test(meta)) return `<d>${meta} ${line}</d>`
-      return `<d>[Chinese] ${line}</d>`
+      const language = detectDialogueLanguage(line)
+      if (language === 'Chinese' && /^\[Chinese\b/i.test(meta) && /,/.test(meta)) return `<d>${meta} ${line}</d>`
+      return `<d>[${language}] ${line}</d>`
     })
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
@@ -975,7 +975,7 @@ export function extractSpokenFromNotes(text: string): string[] {
   if (!raw.trim()) return []
   const fromTags = [...raw.matchAll(/<d>\s*\[[^\]]*\]\s*([\s\S]*?)<\/d>/gi)]
     .map((m) => sanitizeDialogue(m[1] || ''))
-    .filter((line) => line && !isPlaceholderSpokenLine(line) && looksLikeSpokenDialogue(line))
+    .filter(Boolean)
   if (fromTags.length) return [...new Set(fromTags)]
 
   const out = extractQuotedSpeech(raw)
@@ -1505,7 +1505,7 @@ export function validateH3Prompt(prompt: string, expectedDialogue?: string): H3P
   if (expectedJoined) {
     const wanted = expectedLines.length ? expectedLines : [expectedJoined]
     const hasIncorrectTag = wanted.some((line) => {
-      const language = detectDialogueLanguage(line) === 'Korean' ? 'korean' : 'chinese'
+      const language = detectDialogueLanguage(line).toLowerCase()
       return !tagged.some((tag) => tag.line === line && tag.language === language)
     })
     if (hasIncorrectTag) {
@@ -1660,7 +1660,7 @@ export async function compileH3OfficialPrompt(input: H3PromptInput): Promise<str
         {
           role: 'system',
           // H3 영상 연출은 영어로 쓰고 대사는 원문 언어와 화자 번호를 유지한다.
-          content: `You write MiniMax / Seedance shot-video prompts. Write final generation prose in English. Preserve spoken lines verbatim in their original language, using [Korean] for Korean dialogue and [Chinese] for Chinese dialogue. Do not translate on-screen text that the user requires in Korean (한국어). Output JSON only:
+          content: `You write MiniMax / Seedance shot-video prompts. Write final generation prose in English. Preserve spoken lines verbatim in their original language, using [Korean], [Japanese], [English], or [Chinese] as appropriate. Do not translate on-screen text that the user requires in Korean (한국어). Output JSON only:
 {"integrated_multimodal_description":"...","overall_soundscape":"..."}
 
 This is ONE generated clip. The field format is fixed, but the filmmaking is NOT a fill-in template. Read the dramatic event first, then author the shot around its unique action and emotional causality.
@@ -1768,7 +1768,7 @@ ${source || '(perform the beat in this location)'}`
           {
             role: 'system',
             // H3 초안의 구조와 연출을 고치면서 대사 원문을 보존한다.
-            content: `Rewrite a rejected shot-video prompt as JSON only. Write final generation prose in English and preserve all spoken lines verbatim. Use [Korean] for Korean dialogue and [Chinese] for Chinese dialogue. Output schema: {"integrated_multimodal_description":"...","overall_soundscape":"..."}.
+            content: `Rewrite a rejected shot-video prompt as JSON only. Write final generation prose in English and preserve all spoken lines verbatim. Use [Korean], [Japanese], [English], or [Chinese] as appropriate. Output schema: {"integrated_multimodal_description":"...","overall_soundscape":"..."}.
 The rejected draft was lifeless because it used a reusable timing template, repeated static-camera instructions, or failed to preserve the actual event.
 Write the moving image itself. Preserve the exact speaker lock and trusted dialogue. (S1) is the first character picture for the whole clip. Subject universe lock: only subjects present in the source material and reference pictures may appear — never add new characters, animals, or plot events, and never turn idioms or fables into literal content. The visual style must match the reference pictures exactly. Build a concrete cause-and-effect action chain with named props, motivated camera changes, observable performance, environmental reaction, and a visible final state. Give each spoken line its own time range. Never create generic opening/middle/hold slots. Never treat a statue, portrait, reflection, hidden presence, or off-screen identity as a living body. English action prose. Chinese only inside trusted <d> dialogue, never in names or 「」. A Chinese scene body will be deleted.
 

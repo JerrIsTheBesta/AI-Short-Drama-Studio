@@ -1,3 +1,4 @@
+import { dialogueLanguage } from '@/utils/dialogueLanguage'
 import { ltxLipSyncFramePrompt, ltxLipSyncPrompt, ltxLipSyncSpeaker, ltxShotPrompt, ltxShotSpeechTooFast } from '@/services/ai/ltxShotPrompt'
 import { videoDurationCapability, nearestVideoDuration } from '@/services/ai/capabilities/video'
 import { joinLipSyncWavs, LipSyncWavError } from '@/services/ai/lipSyncWav'
@@ -2071,7 +2072,7 @@ export async function generateShotAudio(shot: Shot, onProgress?: (msg: string) =
       await project.save()
     }
     onProgress?.(`‘${speaker.name}’의 음색으로 내레이션을 합성하는 중…`)
-    blob = await synthesizeClonedSpeech(text, voiceId, voiceModel, signal)
+    blob = await synthesizeClonedSpeech(text, voiceId, voiceModel, signal, dialogueLanguage(p.settings.dialogueLanguage))
   } else {
     onProgress?.('내레이션을 합성하는 중…')
     const instruction = [
@@ -2083,6 +2084,7 @@ export async function generateShotAudio(shot: Shot, onProgress?: (msg: string) =
     const result = await generateSpeech({
       text,
       voice: p.settings.ttsVoice,
+      dialogueLanguage: dialogueLanguage(p.settings.dialogueLanguage),
       instruction,
       signal
     })
@@ -2145,13 +2147,13 @@ export async function generateFreeformAudio(
       await project.save()
     }
     onProgress?.('참조 음색으로 합성하는 중…')
-    blob = await synthesizeClonedSpeech(text, voiceId, voiceModel, signal)
+    blob = await synthesizeClonedSpeech(text, voiceId, voiceModel, signal, dialogueLanguage(p.settings.dialogueLanguage))
   } else {
     onProgress?.('오디오 합성…')
     const result = await generateSpeech({
       text,
       model,
-      language: nativeTts ? undefined : 'Chinese',
+      dialogueLanguage: dialogueLanguage(p.settings.dialogueLanguage),
       signal
     })
     blob = result.blob
@@ -2257,6 +2259,7 @@ export async function runGeneratePlay(
       shotDuration: project.current.script.shotDuration,
       ...activeStoryboardDuration(),
       aspectRatio: project.current.settings.aspectRatio,
+      dialogueLanguage: project.current.settings.dialogueLanguage,
       productImages,
       keywords: project.current.script.keywords,
       targetDurationSec: resolveTargetDurationSec(project.current.script, requestTopic, requestContent),
@@ -2481,7 +2484,7 @@ export async function runExtractStoryboard(
   const keepApproved = Boolean(stage && isPlayApproved(project.current))
   // 같은 대본에서 다시 실행할 때 완료한 작업 그룹의 결과를 재사용한다.
   const durationPolicy = activeStoryboardDuration()
-  const playKey = `shot-plan-v5:${scriptPlayKey(project.current.script.content || '')}:${resolveTargetDurationSec(project.current.script) || 0}:${durationPolicy.allowedShotDurations.join(',')}`
+  const playKey = `shot-plan-v5:${dialogueLanguage(project.current.settings.dialogueLanguage)}:${scriptPlayKey(project.current.script.content || '')}:${resolveTargetDurationSec(project.current.script) || 0}:${durationPolicy.allowedShotDurations.join(',')}`
   const savedBatches = project.current.script.shotBatches
   const resumeBatches: Array<Record<string, unknown>[] | undefined> | undefined =
     savedBatches?.playKey === playKey
@@ -2557,6 +2560,7 @@ export async function runExtractStoryboard(
       shotDuration: project.current.script.shotDuration,
       ...durationPolicy,
       aspectRatio: project.current.settings.aspectRatio,
+      dialogueLanguage: project.current.settings.dialogueLanguage,
       productImages,
       keywords: project.current.script.keywords,
       targetDurationSec: resolveTargetDurationSec(project.current.script),
