@@ -186,7 +186,7 @@ function qaNotes(p: Project): string {
   if (noVid.length) issues.push(`${noVid.length}개 샷에 영상이 없어요.`)
   const unbound = p.shots.filter((s) => !s.sceneId || !(s.subjectIds && s.subjectIds.length))
   if (unbound.length) issues.push(`${unbound.length}개 샷에 캐릭터나 장면이 연결되지 않았어요.`)
-  if (!issues.length) return '점검을 마쳤습니다. 편집을 계속할 수 있어요.'
+  if (!issues.length) return '점검을 마쳤어요. 계속 편집할 수 있어요.'
   return `**보완할 항목 ${issues.length}개**\n\n${issues.map((s) => `- ${s}`).join('\n')}`
 }
 
@@ -944,7 +944,7 @@ function wrapUpReply(
   if (all) {
     const next = nextPipelineStep(p)
     return {
-      reply: `**전체 워크플로 실행을 마쳤습니다.**${failLine || '\n\n캔버스의 노드를 모두 갱신했어요.'}${
+      reply: `**전체 작업을 마쳤어요.**${failLine || '\n\n캔버스의 노드를 모두 갱신했어요.'}${
         next ? `\n\n‘${next.label}’ 단계가 남았어요. ‘계속’이라고 하면 진행해요.` : ''
       }`,
       chips: nextChips(next)
@@ -994,7 +994,7 @@ function wrapUpReply(
     const sceneCount = p?.scenes?.length ?? 0
     if (!n && !sceneCount) {
       return {
-        reply: `**1단계 완료** — 캐릭터 ${subjectCount}개를 추출하고 저장했어요. 장면과 스토리보드는 다음 단계에서 추출해요.
+        reply: `**1단계 완료** — 캐릭터 노드 ${subjectCount}개를 추출하고 저장했어요. 장면과 스토리보드는 다음 단계에서 추출해요.
 
 - 캐릭터를 확인한 뒤 ‘계속’이라고 하면 장면을 추출해요.${failLine}`,
         chips: [
@@ -1005,7 +1005,7 @@ function wrapUpReply(
     }
     if (!n) {
       return {
-        reply: `**2단계 완료** — 캐릭터 ${subjectCount}개를 보존하고 장면 ${sceneCount}개를 저장했어요.
+        reply: `**2단계 완료** — 캐릭터 노드 ${subjectCount}개를 유지하고 장면 노드 ${sceneCount}개를 저장했어요.
 
 - 장면을 확인한 뒤 ‘계속’이라고 하면 스토리보드를 추출해요.${failLine}`,
         chips: [

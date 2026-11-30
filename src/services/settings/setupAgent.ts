@@ -235,7 +235,7 @@ async function runAction(action: Record<string, unknown>): Promise<{ ok: boolean
         : id
           ? settings.config.videos.find((p) => p.id === id)
           : settings.config.video
-    if (!ep?.baseUrl) return { ok: false, detail: 'ComfyUI 주소가 없습니다. 먼저 add_comfyui를 실행하세요.', kind }
+    if (!ep?.baseUrl) return { ok: false, detail: 'ComfyUI 주소가 없습니다. 먼저 add_comfyui를 실행하십시오.', kind }
     const res = await discoverComfyWorkflows({
       baseUrl: ep.baseUrl,
       apiKey: ep.apiKey,
@@ -279,7 +279,7 @@ async function runAction(action: Record<string, unknown>): Promise<{ ok: boolean
     }
     if (!template) {
       // 최근 사용자 메시지에서 찾지 못한 필드를 요청한다.
-      return { ok: false, detail: 'workflowTemplate JSON 또는 list_comfy_workflows의 path를 제공하세요.', kind }
+      return { ok: false, detail: 'workflowTemplate JSON 또는 list_comfy_workflows의 path가 필요합니다.', kind }
     }
     const parsed = parseComfyWorkflowJson(template)
     if (!parsed.ok || !parsed.template) return { ok: false, detail: parsed.detail, kind }
@@ -303,7 +303,7 @@ async function runAction(action: Record<string, unknown>): Promise<{ ok: boolean
       return {
         ok: true,
         detail: checked.bindings.length
-          ? `${kind}의 workflowTemplate을 저장했습니다. 유형은 ${describeWorkflowKind(checked.kind)}입니다. 입력 매핑 ${describeInputMap(checked)}${error ? `（${error}）` : ''}`
+          ? `${kind}의 workflowTemplate을 저장했어요. 유형은 ${describeWorkflowKind(checked.kind)}이에요. 입력 매핑 ${describeInputMap(checked)}${error ? `（${error}）` : ''}`
           : `${kind}의 workflowTemplate을 저장했지만 값을 주입할 입력 노드를 찾지 못했습니다(${error || '알 수 없는 원인'}). 생성 시 워크플로의 고정값을 사용합니다.`,
         kind
       }
@@ -501,7 +501,7 @@ async function runAction(action: Record<string, unknown>): Promise<{ ok: boolean
   if (tool === 'add_model') {
     const model = String(action.model || '').trim()
     if (!model) return { ok: false, detail: '모델 이름이 없습니다.', kind }
-    if (kind === 'video' || kind === 'music') return { ok: false, detail: '영상 연결에서는 워크플로 ID를 변경하세요.', kind }
+    if (kind === 'video' || kind === 'music') return { ok: false, detail: '영상 연결에서는 워크플로 ID를 변경해야 합니다.', kind }
     const id = String(action.id || '').trim()
     if (id) {
       if (kind === 'llm') settings.selectLlm(id)
