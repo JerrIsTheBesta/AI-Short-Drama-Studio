@@ -130,6 +130,7 @@ export interface CanvasNode {
     outputAssetId?: string
     duration?: number
     /** 노드별 화면 비율. 비어 있으면 프로젝트 기본값을 상속한다. */
+    aspectRatioOverride?: boolean
     aspectRatio?: import('./project').AspectRatio
     videoModel?: VideoGenModel
     /** 현재 노드에서 사용할 영상 모델 연결. 다른 공급업체 설정의 혼용을 방지한다. */

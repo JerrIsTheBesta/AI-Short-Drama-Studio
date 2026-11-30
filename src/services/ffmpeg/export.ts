@@ -12,6 +12,7 @@
 import { t } from "@/i18n"
 import { getFFmpeg, writeFile, readFile, toBlob, clearFS } from './client'
 import { renderCaptionPng, type SubtitleCue } from './subtitle'
+import { probeMedia } from './probe'
 import type { CaptionStyle, TimelineClip, TransitionType } from '@/types'
 
 export interface ExportInput {
@@ -113,6 +114,10 @@ export async function exportVideo(input: ExportInput): Promise<Blob> {
       const duration = Math.max(0.1, clip.duration)
       const sourceIn = Math.max(0, clip.sourceIn || 0)
       const speed = clip.speed && clip.speed > 0 ? clip.speed : 1
+      const mediaSize = media.kind === 'video' && speed === 1
+        ? await probeMedia(media.blob).catch(() => undefined)
+        : undefined
+      const copyVideo = mediaSize?.width === width && mediaSize.height === height
       const keepAmbient =
         (input.sourceAudioMap?.get(clip.id) ?? input.sourceAudioMap?.get(clip.shotId) ?? input.keepAmbientAudio !== false) &&
         media.kind === 'video'
@@ -135,6 +140,7 @@ export async function exportVideo(input: ExportInput): Promise<Blob> {
         fps: input.fps,
         videoFilter,
         speed,
+        copyVideo,
         volume: ambientVol,
         keepAmbient
       })
@@ -220,9 +226,7 @@ export async function exportVideo(input: ExportInput): Promise<Blob> {
 
     let finalName = concatName
     const captionCues: Array<SubtitleCue & { style?: Partial<CaptionStyle> }> = (
-      input.captionCues && input.captionCues.length > 0
-        ? input.captionCues
-        : cues
+      input.captionCues ?? cues
     ).filter((c) => c.text.trim())
     if (input.burnCaptions && captionCues.length > 0) {
       input.onProgress?.(t('ffmpegExport.burnCount', { count: captionCues.length }))
@@ -520,6 +524,7 @@ async function transcodeClip(
     fps: number
     videoFilter: string
     speed: number
+    copyVideo: boolean
     volume: number
     keepAmbient?: boolean
   }
@@ -555,27 +560,23 @@ async function transcodeClip(
     return
   }
 
-  // MP4 원본 영상은 그대로 복사하고 오디오만 변환해 1080p 재인코딩의 메모리 사용을 피한다.
-  // AAC를 프레임 중간에서 잘라 이어 붙이면 잡음이 생길 수 있어 오디오를 다시 인코딩한다.
+  // 출력 크기가 이미 맞을 때만 영상 스트림을 복사한다.
   if (opts.speed === 1 && (keepAmbient || volume > 0.01)) {
-    if (await remuxNormalizeAudio(ffmpeg, inName, outName, duration, sourceIn, volume)) {
+    if (opts.copyVideo && await remuxNormalizeAudio(ffmpeg, inName, outName, duration, sourceIn, volume)) {
       log('  Copied video and resampled audio to AAC 44100 Hz stereo')
       return
     }
-    log('  Stream copy failed; transcoding once with source audio')
     try {
       await encodeKeepAudio(ffmpeg, inName, outName, duration, sourceIn, videoFilter, volume)
       return
     } catch (e) {
-      if (!isOom(e)) throw e
-      log(`  Transcoding ran out of memory; retrying stream copy: ${errorMessage(e)}`)
-      if (await remuxNormalizeAudio(ffmpeg, inName, outName, duration, sourceIn, volume)) return
-      throw e
+      if (isOom(e)) throw e
+      log(`  Source audio could not be included: ${errorMessage(e)}`)
     }
   }
 
   log(`  Using a silent track (ambient audio is disabled)`)
-  if (opts.speed === 1 && (await remuxVideoWithSilence(ffmpeg, inName, outName, duration, sourceIn))) {
+  if (opts.copyVideo && await remuxVideoWithSilence(ffmpeg, inName, outName, duration, sourceIn)) {
     log('  Copied video and added a silent audio track')
     return
   }
@@ -774,7 +775,7 @@ function buildVideoFilter(
   speed: number
 ): string {
   const speedFilter = speed === 1 ? '' : `setpts=${(1 / speed).toFixed(4)}*PTS,`
-  return `${speedFilter}scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:black,fps=${fps},format=yuv420p`
+  return `${speedFilter}scale=${width}:${height}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=${fps},format=yuv420p`
 }
 
 async function safeExec(

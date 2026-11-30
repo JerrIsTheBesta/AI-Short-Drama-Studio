@@ -21,13 +21,14 @@ import {
 import { isDesktop, desktop } from '@/services/desktop'
 import { emptyCanvas, normalizeH3GenMode, normalizeVideoGenModel, normalizeVideoResolution } from '@/types/canvas'
 import { useSettingsStore } from './settings'
+import { ltxGenerationAspect } from '@/services/ai/ltxOptions'
 import { ltxDesktopAudioResolution, ltxDesktopModel } from '@/services/ai/ltxDesktopOptions'
 import { videoDurationCapability } from '@/services/ai/capabilities/video'
 import { compatibleShotAudioMode, effectiveShotAudioMode, isDigitalHumanSpeechProject, pushHistory, shotPlaybackDuration } from '@/utils/shot'
 import { rebuildCanvasGraph } from '@/services/canvas/layout'
 import { removeCanvasNodeReference } from '@/services/canvas/references'
 import { toSRT } from '@/services/ffmpeg/subtitle'
-import { buildTimelineCaptionCues } from '@/utils/timeline'
+import { buildTimelineCaptionCues, restoreMinimumLipSyncClips } from '@/utils/timeline'
 import { aspectToSize, isLandscapeAspect } from '@/utils/aspect'
 import type {
   Project,
@@ -219,6 +220,7 @@ export const useProjectStore = defineStore('project', () => {
         ),
         callBudget: p.agentState?.callBudget ?? 24
       }
+      p.timeline = restoreMinimumLipSyncClips(p)
       if (p.folderPath) setActiveProjectDir(p.folderPath)
       p.settings = alignSettingsSize({
         ...defaultSettings(),
@@ -432,7 +434,7 @@ export const useProjectStore = defineStore('project', () => {
     const lipSyncVideos = lipSyncDuration
       ? { ...shot.lipSyncVideos, [assetId]: lipSyncDuration }
       : shot.lipSyncVideos
-    const nextDuration = lipSyncVideos?.[assetId] ?? shot.duration
+    const nextDuration = shotPlaybackDuration({ ...shot, videoAssetId: assetId, lipSyncVideos })
     const changedDuration = previousDuration !== nextDuration
     const autoCaptions = changedDuration && current.value.captionSrt &&
       current.value.captionSrt === toSRT(buildTimelineCaptionCues(current.value))
@@ -545,7 +547,7 @@ export const useProjectStore = defineStore('project', () => {
     const profileId = node?.data.videoProfileId || shot.videoProfileId
     const profile = profileId ? settings.config.videos.find((item) => item.id === profileId) : settings.config.video
     const model = normalizeVideoGenModel(node?.data.videoModel ?? settings.config.defaultVideoModel)
-    const aspect = node?.data.aspectRatio ?? current.value?.settings?.aspectRatio
+    const aspect = ltxGenerationAspect(node?.data.aspectRatio ?? current.value?.settings?.aspectRatio)
     if (!profile?.apiKey || !videoDurationCapability({ model, profile }).audioToVideo ||
       (aspect !== '16:9' && aspect !== '9:16') || isDigitalHumanSpeechProject(current.value) ||
       typeof window === 'undefined' || !isDesktop() || !desktop().ltxDesktopRequest) return
@@ -802,7 +804,8 @@ export const useProjectStore = defineStore('project', () => {
         referenceAssetIds: [...(src.data.referenceAssetIds ?? [])],
         referenceSourceNodeIds: [...(src.data.referenceSourceNodeIds ?? [])],
         duration: src.data.duration ?? 8,
-        aspectRatio: src.data.aspectRatio ?? p.settings.aspectRatio,
+        aspectRatio: type === 'videoGen' ? src.data.aspectRatio : src.data.aspectRatio ?? p.settings.aspectRatio,
+        aspectRatioOverride: src.data.aspectRatioOverride,
         ...(type === 'videoGen'
           ? {
               videoModel: normalizeVideoGenModel(src.data.videoModel),
@@ -855,6 +858,13 @@ export const useProjectStore = defineStore('project', () => {
   function setAspectRatio(ar: AspectRatio) {
     if (!current.value) return
     const { width, height } = aspectToSize(ar)
+    const previousAspect = current.value.settings.aspectRatio
+    for (const node of current.value.canvas?.nodes ?? []) {
+      if ((node.type === 'shotVideo' || (node.type === 'videoGen' && !node.data.captureId)) &&
+          node.data.aspectRatio === previousAspect && !node.data.aspectRatioOverride) {
+        delete node.data.aspectRatio
+      }
+    }
     current.value.settings.aspectRatio = ar
     current.value.settings.width = width
     current.value.settings.height = height
