@@ -11,7 +11,7 @@ triggers: 分镜,拆镜,编剧,故事板,文案,脚本,口播,重写,剧本,镜�
 
 ## Step 1: Complete script
 
-Turn the user's premise or draft into editable, readable, filmable Markdown. Write the title, headings, body, character descriptions, and dialogue in Korean (한국어).
+Turn the user's premise or draft into editable, readable, filmable Markdown. Write titles, headings, stage directions, and character descriptions in Korean (한국어). Use the project dialogue language for newly written speech.
 
 Never use a four-cell table of narration, picture, sound, and duration. Include background, characters, and environments so the subsequent storyboard is grounded.
 

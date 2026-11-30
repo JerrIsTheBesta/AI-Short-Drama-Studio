@@ -128,7 +128,7 @@ Required format rules
 - Do not convert free-form prose to six sections, delete or combine existing sections, or rename them.
 - Within existing sections, make eyebrows, eyes, mouth, hands, body, light, materials, and sound more concrete.
 - Preserve dialogue, names, wardrobe, scene constraints, and reference image identifiers.
-- Write the final generation prompt in English. Keep Korean (한국어) dialogue, narration, and explicitly requested on-screen text verbatim. Retain existing format markers.
+- Write the final generation prompt in English. Keep dialogue, narration, and explicitly requested on-screen text verbatim in their original language. Retain existing format markers.
 ${shotBlock}
 Required content rules
 - Do not invent plot details absent from the source.

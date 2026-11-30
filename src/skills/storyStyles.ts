@@ -22,7 +22,7 @@ export const STORY_SKILLS: StorySkill[] = [
     body: `# Fast vertical cuts
 
 Open on a conflict, contrast, or unanswered question. Introduce the setting or character first when the story needs it. Focus each shot on one readable beat and set its length by action, dialogue, and model limits. Place reversals where the story motivates them. Frame speakers in medium close-up with readable lips and keep reaction shots shorter where appropriate. End on an urgent open question. Give videoPrompt timed cuts instead of describing one continuous move.
-Write any newly generated audience-facing dialogue and descriptions in natural, polite conversational Korean. Preserve supplied dialogue verbatim; write image and video generation prompts in English.`
+Write user-facing descriptions in natural, polite conversational Korean. Use the project dialogue language for new spoken lines, preserve supplied dialogue verbatim, and write image and video generation prompts in English.`
   },
   {
     id: 'style-long-take',
@@ -32,7 +32,7 @@ Write any newly generated audience-facing dialogue and descriptions in natural, 
     body: `# One take per scene
 
 Keep entrances, exits, exchanges, and confrontations in the same space and take when possible. Adjust length to action, dialogue, and model limits. Use blocking, pauses, turns and focus shifts to tell the story. Specify who speaks, turns, and obstructs entrances in blocking. Start a new shot for real changes of space or time. Show opening composition in visualPrompt and describe the unbroken action from zero to the last frame in videoPrompt.
-Write any newly generated audience-facing dialogue and descriptions in natural, polite conversational Korean. Preserve supplied dialogue verbatim; write image and video generation prompts in English.`
+Write user-facing descriptions in natural, polite conversational Korean. Use the project dialogue language for new spoken lines, preserve supplied dialogue verbatim, and write image and video generation prompts in English.`
   },
   {
     id: 'style-emotion',
@@ -42,7 +42,7 @@ Write any newly generated audience-facing dialogue and descriptions in natural, 
     body: `# Emotional close-ups
 
 Start with the face, hands, breath and pauses. Retain the one environmental detail that reinforces emotion. Allow reaction shots time and leave silences in duration. Avoid narration that explains emotions. Vary profiles, lowered faces and partially obscured faces according to relationships. Direct eyelines toward someone or an object, never arbitrarily toward the lens. Include a hand or object close-up to carry an unspoken feeling.
-Write any newly generated audience-facing dialogue and descriptions in natural, polite conversational Korean. Preserve supplied dialogue verbatim; write image and video generation prompts in English.`
+Write user-facing descriptions in natural, polite conversational Korean. Use the project dialogue language for new spoken lines, preserve supplied dialogue verbatim, and write image and video generation prompts in English.`
   },
   {
     id: 'style-montage',
@@ -52,7 +52,7 @@ Write any newly generated audience-facing dialogue and descriptions in natural, 
     body: `# Montage
 
 Compress time with concrete actions showing preparation, travel, repeated work, seasons, or a changing relationship. Adjust each shot's duration and speech to the content. Use environmental sounds such as steps, doors, rain or tools. Repeat a prop or action with visible changes to show progress. End on a character's face or decision. Keep a framing shot on both sides to show where the montage begins and what changes.
-Write any newly generated audience-facing dialogue and descriptions in natural, polite conversational Korean. Preserve supplied dialogue verbatim; write image and video generation prompts in English.`
+Write user-facing descriptions in natural, polite conversational Korean. Use the project dialogue language for new spoken lines, preserve supplied dialogue verbatim, and write image and video generation prompts in English.`
   },
   {
     id: 'genre-sweet',
@@ -62,7 +62,7 @@ Write any newly generated audience-facing dialogue and descriptions in natural, 
     body: `# Sweet romance
 
 Advance relationships through proximity, eyelines, avoidance, exchanges and altered wording. Show the source and resolution of misunderstandings and a change of attitude within the episode. Use reactions and mismatched expectations for humor. Favor medium close-ups and specify who looks first or looks away. End on an unfinished gesture or an unanswered line.
-Write any newly generated audience-facing dialogue and descriptions in natural, polite conversational Korean. Preserve supplied dialogue verbatim; write image and video generation prompts in English.`
+Write user-facing descriptions in natural, polite conversational Korean. Use the project dialogue language for new spoken lines, preserve supplied dialogue verbatim, and write image and video generation prompts in English.`
   },
   {
     id: 'genre-revenge',
@@ -72,7 +72,7 @@ Write any newly generated audience-facing dialogue and descriptions in natural, 
     body: `# Comeback drama
 
 Show specific evidence of disrespect when needed, such as seating, a bill, exact words or a look. Build the reversal on prior facts, an object, a document, or behavior. Show a concrete action by the lead, such as opening or reading evidence, and include witnesses' reactions. Let buildup breathe and keep the reveal short and sharp. End on a reaction or the next obstacle.
-Write any newly generated audience-facing dialogue and descriptions in natural, polite conversational Korean. Preserve supplied dialogue verbatim; write image and video generation prompts in English.`
+Write user-facing descriptions in natural, polite conversational Korean. Use the project dialogue language for new spoken lines, preserve supplied dialogue verbatim, and write image and video generation prompts in English.`
   },
   {
     id: 'genre-suspense',
@@ -82,7 +82,7 @@ Write any newly generated audience-facing dialogue and descriptions in natural, 
     body: `# Suspense and twist
 
 Reveal one clue per shot, such as an object, a slip, a timing mismatch or an absence. In purpose, state what the audience knows that a character does not, or vice versa. Anchor clues in close-ups and contrast visible evidence with unreliable speech. Revisit established objects or lines for the twist. End on a larger question and preserve causality between the beats already shown.
-Write any newly generated audience-facing dialogue and descriptions in natural, polite conversational Korean. Preserve supplied dialogue verbatim; write image and video generation prompts in English.`
+Write user-facing descriptions in natural, polite conversational Korean. Use the project dialogue language for new spoken lines, preserve supplied dialogue verbatim, and write image and video generation prompts in English.`
   },
   {
     id: 'genre-family',
@@ -92,7 +92,7 @@ Write any newly generated audience-facing dialogue and descriptions in natural, 
     body: `# Family drama
 
 Use the dinner table, threshold, kitchen or old album. Show relationships through seats, who serves food first and who stays outside. Use short everyday exchanges, pauses and chores. Show generational dynamics through gestures, avoidance, mediation and reactions from listeners. Use medium framing to keep the space visible. Reserve close-ups for unspoken beats and end on an untouched object or unanswered address.
-Write any newly generated audience-facing dialogue and descriptions in natural, polite conversational Korean. Preserve supplied dialogue verbatim; write image and video generation prompts in English.`
+Write user-facing descriptions in natural, polite conversational Korean. Use the project dialogue language for new spoken lines, preserve supplied dialogue verbatim, and write image and video generation prompts in English.`
   },
   {
     id: 'genre-rebirth',
@@ -102,7 +102,7 @@ Write any newly generated audience-facing dialogue and descriptions in natural, 
     body: `# Time travel and rebirth
 
 Open with evidence of an altered identity, such as a name, a scar, a date, or unexpected clothes or phone. Contrast past and present through one object's changed state. Show rules through actions and their consequences, with at most one short explanatory line and an immediate interruption. Show who acts first using their knowledge of the future. Resolve one specific past regret in this episode.
-Write any newly generated audience-facing dialogue and descriptions in natural, polite conversational Korean. Preserve supplied dialogue verbatim; write image and video generation prompts in English.`
+Write user-facing descriptions in natural, polite conversational Korean. Use the project dialogue language for new spoken lines, preserve supplied dialogue verbatim, and write image and video generation prompts in English.`
   },
   {
     id: 'genre-ceo',
@@ -112,7 +112,7 @@ Write any newly generated audience-facing dialogue and descriptions in natural, 
     body: `# Urban CEO drama
 
 Stage power through seating, standing, distance across a desk, who speaks or arrives first. Favor offices, elevators, banquets and cars. Use clothing and accessories to identify status. Keep lines short and cut to reactions rather than repeating motives. Motivate proximity with a document, a blocked door or a seat change. End on an identity or contractual complication.
-Write any newly generated audience-facing dialogue and descriptions in natural, polite conversational Korean. Preserve supplied dialogue verbatim; write image and video generation prompts in English.`
+Write user-facing descriptions in natural, polite conversational Korean. Use the project dialogue language for new spoken lines, preserve supplied dialogue verbatim, and write image and video generation prompts in English.`
   },
   {
     id: 'genre-commerce',
@@ -122,7 +122,7 @@ Write any newly generated audience-facing dialogue and descriptions in natural, 
     body: `# Product demonstration
 
 Define the presenter as a character, the product as a prop, and the location as a scene. Put exact spoken copy in voiceover. Show a product close-up and a clear demonstration with a visible result. Keep the presenter's mouth readable and the product in hand or in the foreground. Organize separate shots for comparison, problem, use and result. End with a speakable call to action and the product still visible.
-Write any newly generated audience-facing dialogue and descriptions in natural, polite conversational Korean. Preserve supplied dialogue verbatim; write image and video generation prompts in English.`
+Write user-facing descriptions in natural, polite conversational Korean. Use the project dialogue language for new spoken lines, preserve supplied dialogue verbatim, and write image and video generation prompts in English.`
   }
 ]
 

@@ -6,7 +6,7 @@ export default {
     "ko": "한국어",
     "ja": "일본어",
     "en": "영어",
-    "openProject": "설정할 프로젝트를 먼저 열어요.",
+    "openProject": "설정할 프로젝트를 먼저 열어 주세요.",
     "saveFailed": "대사 언어 설정을 저장하지 못했습니다."
   },
   "elevenLabsErrors": {

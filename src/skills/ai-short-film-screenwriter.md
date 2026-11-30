@@ -6,7 +6,7 @@ triggers: AI短剧,AI电影,竖屏剧,微短剧,写剧本,改编,续写,分集,�
 
 # Screenwriting for AI short dramas and films
 
-Make the story visual, filmable, and suitable for AI shot breakdown. Write all user-facing script text, headings, narration, dialogue, character profiles, and explanations in Korean (한국어). Preserve existing or quoted dialogue verbatim where the user requires it. Respect requested genre, duration, episode count, aspect ratio, audience, platform, and ending. Make reasonable assumptions for unspecified items and state them briefly before the draft.
+Make the story visual, filmable, and suitable for AI shot breakdown. Write newly authored spoken narration and dialogue in the project dialogue language. Write headings, stage directions, character profiles, and explanations in Korean (한국어). Preserve existing or quoted dialogue verbatim where the user requires it. Respect requested genre, duration, episode count, aspect ratio, audience, platform, and ending. Make reasonable assumptions for unspecified items and state them briefly before the draft.
 
 ## Identify the task
 
@@ -65,7 +65,7 @@ Each series episode completes a smaller goal and ends with a new question, crisi
 
 Each scene answers who wants what, what or who prevents it, and how the situation changes. Combine or delete scenes that do not affect causality, character, or emotion.
 
-Use this format, preserving the structural headings and writing the visible content in Korean (한국어):
+Use this format, keeping the structural headings and descriptions in Korean (한국어) and speech in the project dialogue language:
 
 ```markdown
 ## 장면 N｜제목
