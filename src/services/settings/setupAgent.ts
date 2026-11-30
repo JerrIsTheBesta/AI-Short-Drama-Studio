@@ -235,7 +235,7 @@ async function runAction(action: Record<string, unknown>): Promise<{ ok: boolean
         : id
           ? settings.config.videos.find((p) => p.id === id)
           : settings.config.video
-    if (!ep?.baseUrl) return { ok: false, detail: 'ComfyUI 주소가 없습니다. 먼저 add_comfyui를 실행하십시오.', kind }
+    if (!ep?.baseUrl) return { ok: false, detail: 'ComfyUI 주소가 없습니다. 먼저 add_comfyui를 실행해 주세요.', kind }
     const res = await discoverComfyWorkflows({
       baseUrl: ep.baseUrl,
       apiKey: ep.apiKey,

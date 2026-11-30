@@ -1840,7 +1840,7 @@ ${extractPlayForSceneStage(play)}`
       )
     }
     if (!rawShots.length) {
-      throw new Error(`모든 스토리보드 작업 묶음이 실패했습니다. 캐릭터와 장면은 저장됐습니다. 스토리보드 추출을 다시 시도하십시오.${failed[0]?.error ? `첫 번째 오류 ${failed[0].error}` : ''}`)
+      throw new Error(`모든 스토리보드 작업 묶음이 실패했습니다. 캐릭터와 장면은 저장됐습니다. 스토리보드 추출을 다시 시도해 주세요.${failed[0]?.error ? `첫 번째 오류 ${failed[0].error}` : ''}`)
     }
     if (!subjectRows.length) {
       const names = new Set<string>()

@@ -103,7 +103,7 @@ const TOOL_NAMES = new Set<string>(Object.keys(studioAgentTools))
 function studioChatModel() {
   const { baseUrl, apiKey, model } = getLlmConfig()
   if (!baseUrl || !apiKey || !model) {
-    throw new Error('설정에서 언어 모델의 주소, 키와 모델 ID를 입력하십시오.')
+    throw new Error('설정에서 언어 모델의 주소, 키와 모델 ID를 입력해 주세요.')
   }
   const provider = createOpenAICompatible({
     name: 'studio',

@@ -112,7 +112,7 @@ export function getVideoConfig(profileId?: string) {
   const d = envDefaults().video
   const settings = pick()
   if (profileId && settings && !settings.videos?.some((profile) => profile.id === profileId)) {
-    throw new Error('이 노드에서 사용하던 영상 연결이 삭제됐습니다. 모델이나 워크플로를 다시 선택하십시오.')
+    throw new Error('이 노드에서 사용하던 영상 연결이 삭제됐습니다. 모델이나 워크플로를 다시 선택해 주세요.')
   }
   let s = profileId
     ? settings?.videos?.find((profile) => profile.id === profileId) || settings?.video
@@ -142,7 +142,7 @@ export function getVideoConfig(profileId?: string) {
   const nativeComfy = s?.adapter?.type === 'comfyui-prompt'
   const comfyBaseUrl = (s?.baseUrl || '').trim().replace(/\/+$/, '')
   if (nativeComfy && (!comfyBaseUrl || isAutodlHost(comfyBaseUrl))) {
-    throw new Error('ComfyUI 워크플로의 서버 주소가 올바르지 않습니다. ComfyUI 연결에서 API 주소를 다시 입력하십시오.')
+    throw new Error('ComfyUI 워크플로의 서버 주소가 올바르지 않습니다. ComfyUI 연결에서 API 주소를 다시 입력해 주세요.')
   }
   return {
     ltxHostOverride: isLtxDesktop(s) ? s?.ltxHostOverride : undefined,

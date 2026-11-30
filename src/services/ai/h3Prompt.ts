@@ -1429,9 +1429,9 @@ function assertDialogueOwnership(input: H3PromptInput): void {
   const distinct = [...new Set(cues.map((cue) => bareSpeakerName(cue.speaker)).filter(Boolean))]
   if (distinct.length > 1) {
     const missing = distinct.filter((name) => !matchedSpeakerCode(input, name))
-    if (missing.length) throw new Error(`대사의 화자를 참조 이미지와 연결할 수 없습니다. (${missing.join(', ')}) 샷에 인물을 추가하고 참조 이미지를 연결한 뒤 다시 최적화하십시오.`)
+    if (missing.length) throw new Error(`대사의 화자를 참조 이미지와 연결할 수 없습니다. (${missing.join(', ')}) 샷에 인물을 추가하고 참조 이미지를 연결한 뒤 다시 최적화해 주세요.`)
   } else if (!cues.length && people.length > 1 && !matchedSpeakerCode(input, input.speakerName)) {
-    throw new Error('여러 인물이 나오지만 대사에 화자가 없습니다. 각 줄을 ‘인물 이름: 대사’로 적은 뒤 다시 최적화하십시오.')
+    throw new Error('여러 인물이 나오지만 대사에 화자가 없습니다. 각 줄을 ‘인물 이름: 대사’로 적은 뒤 다시 최적화해 주세요.')
   }
 }
 
@@ -1841,6 +1841,6 @@ ${desc || '(empty)'}`
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     if (!isLLMRequestFailure(error)) return composeH3VideoPrompt(resolved)
     const reason = error instanceof Error ? error.message : String(error || '')
-    throw new Error(`사용 가능한 영상 샷 프롬프트를 생성하지 못했습니다. ${reason || '다시 시도하십시오.'}`)
+    throw new Error(`사용 가능한 영상 샷 프롬프트를 생성하지 못했습니다. ${reason || '다시 시도해 주세요.'}`)
   }
 }

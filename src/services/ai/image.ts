@@ -489,7 +489,7 @@ async function realZealmanImage(
 ): Promise<ImageGenOutput> {
   const cfg = imageConfig(input.model)
   const root = normalizeZealmanBaseUrl(String(cfg.baseUrl || '').trim())
-  if (!root) throw new Error('[image] Zealman에서 이미지를 생성하려면 설정 → Zealman 미러에서 Base URL을 입력하십시오.')
+  if (!root) throw new Error('[image] Zealman에서 이미지를 생성하려면 설정 → Zealman 미러에서 Base URL을 입력해 주세요.')
   const workflow = zealmanImageWorkflowById(cfg.model) || ZEALMAN_IMAGE_WORKFLOWS[0]
   const prompt = await prepareMediaPrompt('image', buildPrompt(input, Boolean(input.referenceImages?.length)), input.signal, 10000)
   const width = Math.max(256, Math.round(input.width) || workflow.defaultWidth)

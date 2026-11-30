@@ -13,7 +13,7 @@ export async function generateFinalCut(onProgress?: (msg: string) => void) {
   const p = project.current
   if (!p) throw new Error('열려 있는 프로젝트가 없습니다.')
   if (!canBuildExport(p)) {
-    throw new Error('내보낼 영상이나 이미지가 없습니다. 먼저 스토리보드 샷 영상을 생성하십시오.')
+    throw new Error('내보낼 영상이나 이미지가 없습니다. 먼저 스토리보드 샷 영상을 생성해 주세요.')
   }
 
   const { built, clips } = ensureTimelineFromShots(p)

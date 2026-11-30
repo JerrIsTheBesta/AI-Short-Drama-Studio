@@ -497,7 +497,7 @@ const definitions: ToolDefinition[] = [
     async execute(action) {
       const project = useProjectStore()
       const script = project.current?.script
-      if (!script) throw new AgentToolError('대본이 없습니다. 대본을 만든 뒤 프로젝트 스타일을 선택하십시오.', action.tool, 'invalid_action')
+      if (!script) throw new AgentToolError('대본이 없습니다. 대본을 만든 뒤 프로젝트 스타일을 선택해 주세요.', action.tool, 'invalid_action')
       const visualStyleOverride = action.text!.trim()
       project.setScript({ ...script, visualStyleOverride,
         style: inferVisualStyleFromText(visualStyleOverride) || script.style })
@@ -906,7 +906,7 @@ const definitions: ToolDefinition[] = [
       const node = canvas?.nodes.find((n) => n.id === action.nodeId)
       if (!canvas || !node) throw new Error(`캔버스 노드 ${action.nodeId}을 찾을 수 없습니다.`)
       if (node.type !== 'imageGen' && node.type !== 'videoGen') {
-        throw new Error('delete_node는 자유 이미지·영상 노드를 삭제합니다. 대본, 캐릭터 설정, 스토리보드 노드는 캔버스에서 직접 삭제하십시오.')
+        throw new Error('delete_node는 자유 이미지·영상 노드를 삭제합니다. 대본, 캐릭터 설정, 스토리보드 노드는 캔버스에서 직접 삭제해 주세요.')
       }
       const label = node.data.label || node.id
       for (const other of canvas.nodes) {
@@ -1011,17 +1011,17 @@ const definitions: ToolDefinition[] = [
       const node = project.current?.canvas?.nodes.find((item) => item.id === action.nodeId)
       if (!node) throw new Error(`캔버스 노드 ${action.nodeId}을 찾을 수 없습니다.`)
       if (node.type === 'subject' || node.type === 'scene') {
-        if (!action.text?.trim()) throw new AgentToolError('새 이미지 프롬프트 전체를 입력하십시오.', action.tool, 'invalid_action')
+        if (!action.text?.trim()) throw new AgentToolError('새 이미지 프롬프트 전체를 입력해 주세요.', action.tool, 'invalid_action')
         if (node.type === 'subject' && node.data.subjectId) {
           project.updateSubject(node.data.subjectId, { sheetPrompt: action.text })
         } else if (node.type === 'scene' && node.data.sceneId) {
           project.updateScene(node.data.sceneId, { platePrompt: action.text })
-        } else throw new AgentToolError('노드에 인물이나 장면을 연결하십시오.', action.tool, 'invalid_action')
+        } else throw new AgentToolError('노드에 인물이나 장면을 연결해 주세요.', action.tool, 'invalid_action')
         await project.save()
         return '이미지 프롬프트를 바꿨어요. 기존 이미지는 보관하고, 노드를 실행하면 새 이미지를 만들어요.'
       }
       if (node.type !== 'imageGen' && node.type !== 'videoGen') {
-        throw new Error('update_node는 자유 이미지·영상 노드에 사용합니다. 스토리보드 샷은 revise_shot으로 수정하십시오.')
+        throw new Error('update_node는 자유 이미지·영상 노드에 사용합니다. 스토리보드 샷은 revise_shot으로 수정해 주세요.')
       }
       if (action.text === undefined && action.duration === undefined && action.nodeLabel === undefined) {
         throw new Error('update_node에는 prompt(text), duration, label 중 하나 이상이 필요합니다.')
@@ -1108,7 +1108,7 @@ export function validateToolAction(raw: unknown): AgentToolAction {
     throw new AgentToolError('추출 범위는 subjects, scenes, shots 중 하나여야 합니다.', name, 'invalid_action')
   }
   if (action.regenerate !== undefined && typeof action.regenerate !== 'boolean') {
-    throw new AgentToolError('regenerate에는 불리언 값을 사용하십시오.', name, 'invalid_action')
+    throw new AgentToolError('regenerate에는 불리언 값을 사용해 주세요.', name, 'invalid_action')
   }
   for (const key of definition.required ?? []) {
     if (typeof action[key] !== 'string' || !String(action[key]).trim()) {

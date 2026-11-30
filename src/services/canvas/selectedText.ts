@@ -75,7 +75,7 @@ export async function runSelectedNodeShortcut(
     return editSelectedCanvasText(request, node, signal)
   }
   if (node.type !== 'imageGen' && node.type !== 'videoGen') {
-    throw new Error('수정할 이미지, 영상 또는 스토리보드 텍스트를 선택하십시오.')
+    throw new Error('수정할 이미지, 영상 또는 스토리보드 텍스트를 선택해 주세요.')
   }
   const project = useProjectStore()
   const { optimizeNodePrompt } = await import('@/services/ai/promptCoach')

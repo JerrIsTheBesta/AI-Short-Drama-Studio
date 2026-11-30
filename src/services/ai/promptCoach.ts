@@ -203,7 +203,7 @@ export async function optimizeNodePrompt(
   }
   if (getAIMode() === 'mock') return mockExpand(input)
   if (!current) {
-    throw new Error('먼저 노드에 프롬프트를 작성하십시오. 원문의 형식을 유지한 채 기존 내용을 구체화합니다.')
+    throw new Error('먼저 노드에 프롬프트를 작성해 주세요. 원문의 형식을 유지한 채 기존 내용을 구체화합니다.')
   }
 
   onProgress?.('원문의 형식에 맞춰 프롬프트를 구체화하는 중…')
@@ -223,11 +223,11 @@ export async function optimizeNodePrompt(
   )
   result = readPrompt(retry.content)
   if (!result || isReasoningDump(result.prompt)) {
-    throw new Error('모델이 프롬프트 대신 분석 과정을 반환했습니다. 다른 모델을 선택하거나 다시 시도하십시오.')
+    throw new Error('모델이 프롬프트 대신 분석 과정을 반환했습니다. 다른 모델을 선택하거나 다시 시도해 주세요.')
   }
   breakReason = formatBreakReason(current, result.prompt)
   if (breakReason) {
-    throw new Error(`${breakReason} 원문의 형식을 유지해 다시 시도하십시오.`)
+    throw new Error(`${breakReason} 원문의 형식을 유지해 다시 시도해 주세요.`)
   }
   return result
 }

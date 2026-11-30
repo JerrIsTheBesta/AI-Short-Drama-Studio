@@ -289,7 +289,7 @@ export async function providerHttp(
   if (preferProxy) {
     const api = desktop()
     if (typeof api.autodlFetch !== 'function') {
-      throw new Error('AI Short Drama Studio를 완전히 종료하고 다시 시작하십시오. 데스크톱 앱에 업데이트된 요청 경로가 필요합니다.')
+      throw new Error('AI Short Drama Studio를 완전히 종료하고 다시 시작해 주세요. 데스크톱 앱에 업데이트된 요청 경로가 필요합니다.')
     }
     const headers = init.headers || {}
     const auth =
