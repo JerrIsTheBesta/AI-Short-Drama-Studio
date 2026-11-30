@@ -94,7 +94,7 @@ export interface AgentRunOptions {
 }
 
 // 캔버스 에이전트의 계획·도구 호출 규칙과 한국어 답변 형식.
-const TOOLS_HINT = `You are the assistant working on the Studio canvas. Tell the user what actually happens as you work. Write every user-facing message in the say field in natural, polite conversational Korean (한국어).
+const TOOLS_HINT = `You are the assistant working on the Studio canvas. Tell the user what actually happens as you work. Write every user-facing message in the say field in natural Korean using 해요체 (polite informal), not 합니다체. Use direct, everyday phrasing and avoid excessive deference. This rule applies to assistant commentary only. Preserve the voice of characters and verbatim dialogue.
 
 Required behavior:
 - Use canvasRoster for actual node IDs, types, names, status and counts. Include node kinds beyond images and videos.
@@ -174,20 +174,20 @@ function skillSelectContext(userText: string) {
 
 function qaNotes(p: Project): string {
   const issues: string[] = []
-  if (!p.shots.length) issues.push('스토리보드가 없습니다.')
+  if (!p.shots.length) issues.push('스토리보드가 없어요.')
   const noSheet = (p.subjects ?? []).filter((s) => !s.designSheetAssetId)
   if (noSheet.length) issues.push(`캐릭터 설정 이미지 없음 ${noSheet.map((s) => s.name).join('、')}`)
   const noPlate = (p.scenes ?? []).filter((s) => !s.plateAssetId)
   if (noPlate.length) issues.push(`장면 기준 이미지 없음 ${noPlate.map((s) => s.name).join('、')}`)
   const noBoard = shotsMissingStoryboard(p)
   const noKf = shotsMissingKeyframe(p)
-  if (noBoard.length) issues.push(`${noBoard.length}개 샷에 스토리 개요판이 없습니다.`)
-  if (noKf.length) issues.push(`${noKf.length}개 샷에 키프레임이 없습니다.`)
+  if (noBoard.length) issues.push(`${noBoard.length}개 샷에 스토리 개요판이 없어요.`)
+  if (noKf.length) issues.push(`${noKf.length}개 샷에 키프레임이 없어요.`)
   const noVid = p.shots.filter((s) => !s.videoAssetId)
-  if (noVid.length) issues.push(`${noVid.length}개 샷에 영상이 없습니다.`)
+  if (noVid.length) issues.push(`${noVid.length}개 샷에 영상이 없어요.`)
   const unbound = p.shots.filter((s) => !s.sceneId || !(s.subjectIds && s.subjectIds.length))
-  if (unbound.length) issues.push(`${unbound.length}개 샷에 캐릭터나 장면이 연결되지 않았습니다.`)
-  if (!issues.length) return '점검을 마쳤습니다. 편집을 계속할 수 있습니다.'
+  if (unbound.length) issues.push(`${unbound.length}개 샷에 캐릭터나 장면이 연결되지 않았어요.`)
+  if (!issues.length) return '점검을 마쳤어요. 계속 편집할 수 있어요.'
   return `**보완할 항목 ${issues.length}개**\n\n${issues.map((s) => `- ${s}`).join('\n')}`
 }
 
@@ -304,7 +304,7 @@ export async function runAgentTurn(
       if (entry) {
         onEvent({ kind: 'log', label: `로컬 기억에 저장했습니다(${req.scope === 'global' ? '장기' : '이 프로젝트'}).` })
         return {
-          reply: `기억했습니다. ${entry.content}\n${req.scope === 'global' ? '앞으로 모든 프로젝트에 적용합니다.' : '현재 프로젝트에만 적용합니다.'}`,
+          reply: `기억했어요. ${entry.content}\n${req.scope === 'global' ? '앞으로 모든 프로젝트에 적용해요.' : '현재 프로젝트에만 적용해요.'}`,
           results: [],
           chips: [{ label: '기억 보기', text: '기억 목록 보여 줘' }]
         }
@@ -316,7 +316,7 @@ export async function runAgentTurn(
     if (keyword) {
       const removed = await forgetMemory(keyword)
       return {
-        reply: removed ? `기억을 삭제했습니다. ${removed}` : `‘${keyword}’와 관련된 기억을 찾지 못했습니다.`,
+        reply: removed ? `기억을 삭제했어요. ${removed}` : `‘${keyword}’와 관련된 기억을 찾지 못했어요.`,
         results: [],
         chips: []
       }
@@ -342,11 +342,11 @@ export async function runAgentTurn(
     const nodeId = (selectedTarget && ['imageGen', 'videoGen'].includes(selectedTarget.type) ? selectedTarget.id : undefined) || findGenNodeInText(p0, baseText)
     if (nodeId) {
       const plan0 = {
-        say: '요청한 방향으로 노드 프롬프트의 화면 묘사를 구체화하고 원문 형식을 유지합니다.',
+        say: '요청한 방향으로 노드 프롬프트의 화면 묘사를 구체화하고 원문 형식을 유지해요.',
         actions: [{ tool: 'optimize_node_prompt', nodeId, text: userText }]
       }
       onEvent({ kind: 'plan', label: '1단계 계획 — 노드 프롬프트 최적화', plan: buildPlanFromActions(plan0.actions as any, intent.label) })
-      onEvent({ kind: 'log', label: '캔버스 작업을 시작합니다.' })
+      onEvent({ kind: 'log', label: '캔버스 작업을 시작해요.' })
       const loop0 = await runAgentLoop(plan0.actions, {
         request: userText,
         autonomy: options.autonomy ?? getAgentState().autonomy,
@@ -363,7 +363,7 @@ export async function runAgentTurn(
         }
       }
       return {
-        reply: r0[0]?.detail || '프롬프트를 구체화하고 노드에 저장했습니다.',
+        reply: r0[0]?.detail || '프롬프트를 구체화하고 노드에 저장했어요.',
         results: r0,
         chips: [
           { label: '이 노드 생성', text: `생성 노드 ${nodeId}` },
@@ -373,7 +373,7 @@ export async function runAgentTurn(
     }
     return {
       reply:
-        '캔버스에서 이미지나 영상 노드를 선택한 뒤 원하는 최적화 방향을 알려 주세요. ‘새 … 노드를 만들어 줘’라고 요청할 수도 있습니다.',
+        '캔버스에서 이미지나 영상 노드를 선택한 뒤 원하는 최적화 방향을 알려 주세요. ‘새 … 노드를 만들어 줘’라고 요청할 수도 있어요.',
       results: [],
       chips: statusChips(p0)
     }
@@ -492,7 +492,7 @@ export async function runAgentTurn(
   } catch {
     /* 계획 카드를 만들지 못해도 작업을 계속한다. */
   }
-  onEvent({ kind: 'log', label: '캔버스 작업을 시작합니다.' })
+  onEvent({ kind: 'log', label: '캔버스 작업을 시작해요.' })
   const autonomy = options.autonomy ?? getAgentState().autonomy
   const loop = await runAgentLoop(plan.actions.slice(0, MAX_ACTIONS_PER_TURN), {
     request: userText,
@@ -586,7 +586,7 @@ export async function runAgentTurn(
       ? `\n실패 ${fails.length}건 ${fails.map((f) => `${TOOL_LABEL[f.tool] || f.tool}：${f.detail}`).join('；')}`
       : ''
     return {
-      reply: (loop.finalSay || plan.say || '캔버스에 작업 결과를 반영했습니다.') + failLine,
+      reply: (loop.finalSay || plan.say || '캔버스에 작업 결과를 반영했어요.') + failLine,
       results,
       chips: statusChips(project.current)
     }
@@ -735,7 +735,7 @@ function statusNotes(p: Project): string {
   const gen = genNodeNotes(p)
   if (gen) parts.push(gen)
   if (!parts.length) {
-    return '**캔버스가 비어 있습니다.** 왼쪽에 ‘선협 판타지 숏드라마를 샷 8개로 써 줘’처럼 요청하세요. 캔버스 빈 곳을 오른쪽 클릭해 이미지, 영상, 대본, 캐릭터, 장면, 스토리보드 노드를 직접 추가할 수도 있습니다.'
+    return '**캔버스가 비어 있어요.** 왼쪽에 ‘선협 판타지 숏드라마를 샷 8개로 써 줘’처럼 요청하세요. 캔버스 빈 곳을 오른쪽 클릭해 이미지, 영상, 대본, 캐릭터, 장면, 스토리보드 노드를 직접 추가할 수도 있어요.'
   }
   return parts.join('\n\n')
 }
@@ -774,7 +774,7 @@ async function answerQuestion(
       onlyInspect: canInspect,
       tools: canInspect,
       system: `${dialogueLanguagePrompt(useProjectStore().current?.settings.dialogueLanguage)}\nYou are the Drama Flow Studio canvas assistant. Answer questions about short drama production, image and video generation, and prompts.
-- Answer directly in natural Korean using the polite conversational register. Do not claim to have changed the canvas or return JSON.
+- Answer directly in natural Korean using 해요체 (polite informal), not 합니다체. Use direct, everyday phrasing and avoid excessive deference. Do not claim to have changed the canvas or return JSON.
 - ${canInspect ? VISION_HINT : 'Image inspection is unavailable. Do not claim to have seen image pixels.'}
 - Use the supplied project state${memoryText ? ' and user preferences' : ''}. Be specific and use short Markdown lists or headings when useful.
 - Use bold for key points and fenced code blocks for prompt examples. Aim for no more than 500 Korean characters.
@@ -856,23 +856,23 @@ function freeformHeuristicPlan(
       actions: []
     }
   }
-  return { say: '요청한 작업을 진행합니다.', actions }
+  return { say: '요청한 작업을 진행해요.', actions }
 }
 
 function continuePlan(p: Project): { say: string; actions: any[] } {
   const n = nextPipelineStep(p)
   if (!n) {
-    return { say: '남은 단계가 없습니다. 특정 샷을 바꾸려면 캔버스에서 해당 노드를 선택해 다시 생성하세요.', actions: [] }
+    return { say: '남은 단계가 없어요. 특정 샷을 바꾸려면 캔버스에서 해당 노드를 선택해 다시 생성하세요.', actions: [] }
   }
   if (n.id === 'review') {
     const fake = { ...p, playApproved: true }
     const after = nextPipelineStep(fake)
     return {
-      say: after ? `대본을 승인하고 ‘${after.label}’ 단계로 진행합니다.` : '대본을 승인했습니다.',
+      say: after ? `대본을 승인하고 ‘${after.label}’ 단계로 진행해요.` : '대본을 승인했어요.',
       actions: [{ tool: 'approve_play' }, ...(after?.tools ?? [])]
     }
   }
-  return { say: `‘${n.label}’ 단계를 진행합니다.`, actions: n.tools }
+  return { say: `‘${n.label}’ 단계를 진행해요.`, actions: n.tools }
 }
 
 function clarifyChips(p: Project | null | undefined): { label: string; text: string }[] {
@@ -945,8 +945,8 @@ function wrapUpReply(
   if (all) {
     const next = nextPipelineStep(p)
     return {
-      reply: `**전체 워크플로 실행을 마쳤습니다.**${failLine || '\n\n캔버스의 노드를 모두 갱신했습니다.'}${
-        next ? `\n\n‘${next.label}’ 단계가 남았습니다. ‘계속’이라고 하면 진행합니다.` : ''
+      reply: `**전체 작업을 마쳤어요.**${failLine || '\n\n캔버스의 노드를 모두 갱신했어요.'}${
+        next ? `\n\n‘${next.label}’ 단계가 남았어요. ‘계속’이라고 하면 진행해요.` : ''
       }`,
       chips: nextChips(next)
     }
@@ -955,8 +955,8 @@ function wrapUpReply(
     const hasShots = Boolean(p?.shots.length)
     return {
       reply: hasShots
-        ? `**기존 장면을 보존하고 대본을 이어 썼습니다.**\n\n- 새 장면의 캔버스 노드가 아직 없습니다.\n- ‘스토리보드 키프레임’ 그룹에서 ‘다시 추출’을 누르거나 ‘스토리보드를 다시 추출해 줘’라고 요청하세요.${failLine}`
-        : `**기존 장면을 보존하고 대본을 이어 썼습니다.**\n\n- 검토하고 문구를 수정할 수 있습니다.\n- ‘계속’이라고 하면 먼저 캐릭터를 추출합니다. 장면과 스토리보드는 각각 다음 단계에서 추출합니다.${failLine}`,
+        ? `**기존 장면을 보존하고 대본을 이어 썼어요.**\n\n- 새 장면의 캔버스 노드가 아직 없어요.\n- ‘스토리보드 키프레임’ 그룹에서 ‘다시 추출’을 누르거나 ‘스토리보드를 다시 추출해 줘’라고 요청하세요.${failLine}`
+        : `**기존 장면을 보존하고 대본을 이어 썼어요.**\n\n- 검토하고 문구를 수정할 수 있어요.\n- ‘계속’이라고 하면 먼저 캐릭터를 추출해요. 장면과 스토리보드는 각각 다음 단계에서 추출해요.${failLine}`,
       chips: hasShots
         ? [
             { label: '스토리보드 다시 추출', text: '스토리보드 다시 추출' },
@@ -972,7 +972,7 @@ function wrapUpReply(
   }
   if (didPlay && !(p?.shots.length)) {
     return {
-      reply: `**캔버스 왼쪽에 전체 대본을 작성했습니다.** 노드 추출은 아직 시작하지 않았습니다.
+      reply: `**캔버스 왼쪽에 전체 대본을 작성했어요.** 노드 추출은 아직 시작하지 않았어요.
 
 세 가지를 먼저 확인하세요.
 
@@ -980,7 +980,7 @@ function wrapUpReply(
 - 캐릭터
 - 환경
 
-확인 후 ‘계속’이라고 하면 캐릭터를 추출합니다. 장면과 스토리보드는 각각 다음 단계에서 추출합니다. ‘전체 워크플로’를 요청하면 모든 단계를 실행합니다.${failLine}`,
+확인 후 ‘계속’이라고 하면 캐릭터를 추출해요. 장면과 스토리보드는 각각 다음 단계에서 추출해요. ‘전체 워크플로’를 요청하면 모든 단계를 실행해요.${failLine}`,
       chips: [
         { label: '먼저 캐릭터 추출', text: '계속' },
         { label: '이어 쓰기', text: '대본 이어 쓰기' },
@@ -995,9 +995,9 @@ function wrapUpReply(
     const sceneCount = p?.scenes?.length ?? 0
     if (!n && !sceneCount) {
       return {
-        reply: `**1단계 완료** — 캐릭터 ${subjectCount}개를 추출하고 저장했습니다. 장면과 스토리보드는 다음 단계에서 추출합니다.
+        reply: `**1단계 완료** — 캐릭터 노드 ${subjectCount}개를 추출하고 저장했어요. 장면과 스토리보드는 다음 단계에서 추출해요.
 
-- 캐릭터를 확인한 뒤 ‘계속’이라고 하면 장면을 추출합니다.${failLine}`,
+- 캐릭터를 확인한 뒤 ‘계속’이라고 하면 장면을 추출해요.${failLine}`,
         chips: [
           { label: '장면 추출 계속', text: '계속' },
           { label: '먼저 캐릭터 확인', text: '먼저 캐릭터를 보여 줘' }
@@ -1006,9 +1006,9 @@ function wrapUpReply(
     }
     if (!n) {
       return {
-        reply: `**2단계 완료** — 캐릭터 ${subjectCount}개를 보존하고 장면 ${sceneCount}개를 저장했습니다.
+        reply: `**2단계 완료** — 캐릭터 노드 ${subjectCount}개를 유지하고 장면 노드 ${sceneCount}개를 저장했어요.
 
-- 장면을 확인한 뒤 ‘계속’이라고 하면 스토리보드를 추출합니다.${failLine}`,
+- 장면을 확인한 뒤 ‘계속’이라고 하면 스토리보드를 추출해요.${failLine}`,
         chips: [
           { label: '스토리보드 추출 계속', text: '계속' },
           { label: '먼저 장면 확인', text: '먼저 장면을 보여 줘' }
@@ -1016,47 +1016,47 @@ function wrapUpReply(
       }
     }
     return {
-      reply: `**3단계 완료** — 스토리보드 샷 ${n}개를 추출해 기존 캐릭터와 장면을 연결했습니다.
+      reply: `**3단계 완료** — 스토리보드 샷 ${n}개를 추출해 기존 캐릭터와 장면을 연결했어요.
 
 - 캔버스에서 결과를 확인하세요.
-- 확인 뒤 ‘계속’이라고 하면 캐릭터 설정과 장면 이미지를 생성합니다. ‘전체 워크플로’를 요청하면 모든 단계를 실행합니다.${failLine}`,
+- 확인 뒤 ‘계속’이라고 하면 캐릭터 설정과 장면 이미지를 생성해요. ‘전체 워크플로’를 요청하면 모든 단계를 실행해요.${failLine}`,
       chips: reviewChips()
     }
   }
   if (didApprove && !didCast && !didImg) {
     const next = nextPipelineStep(p)
     return {
-      reply: continueQuestion(next, '대본을 승인했습니다.\n') + failLine,
+      reply: continueQuestion(next, '대본을 승인했어요.\n') + failLine,
       chips: nextChips(next)
     }
   }
   if (didCast && !didImg) {
     const next = nextPipelineStep(p)
     return {
-      reply: continueQuestion(next, '캔버스에 캐릭터 설정 이미지와 장면 이미지를 생성했습니다.\n') + failLine,
+      reply: continueQuestion(next, '캔버스에 캐릭터 설정 이미지와 장면 이미지를 생성했어요.\n') + failLine,
       chips: nextChips(next)
     }
   }
   if (didImg && !didVid) {
     const next = nextPipelineStep(p)
     return {
-      reply: continueQuestion(next, '캔버스에 스토리 개요판을 배치했습니다.\n') + failLine,
+      reply: continueQuestion(next, '캔버스에 스토리 개요판을 배치했어요.\n') + failLine,
       chips: nextChips(next)
     }
   }
   if (didVid && !didAud) {
     const next = nextPipelineStep(p)
     return {
-      reply: continueQuestion(next, '스토리보드 샷 영상을 생성했습니다.\n') + failLine,
+      reply: continueQuestion(next, '스토리보드 샷 영상을 생성했어요.\n') + failLine,
       chips: nextChips(next)
     }
   }
   if (didAud) {
-    return { reply: `내레이션을 생성했습니다. ‘영상 합성’ 노드를 누르면 영상 미리보기에 결과가 표시됩니다.${failLine}`, chips: [] }
+    return { reply: `내레이션을 생성했어요. ‘영상 합성’ 노드를 누르면 영상 미리보기에 결과가 표시돼요.${failLine}`, chips: [] }
   }
   const next = nextPipelineStep(p)
   return {
-    reply: (fallbackSay || '이 단계를 완료했습니다.') + failLine + (next ? `\n${continueQuestion(next, '')}` : ''),
+    reply: (fallbackSay || '이 단계를 완료했어요.') + failLine + (next ? `\n${continueQuestion(next, '')}` : ''),
     chips: nextChips(next)
   }
 }
@@ -1319,21 +1319,21 @@ function heuristicPlan(userText: string): { say: string; actions: any[] } {
       }
     }
     return {
-      say: '어떤 단계를 진행할까요? 대본 작성, 이어 쓰기, 노드 추출, 검수 승인, 캐릭터 설정 이미지 또는 1번 샷 이미지를 요청할 수 있습니다. 전체 제작을 진행하려면 ‘전체 워크플로’를 요청하세요.',
+      say: '어떤 단계를 진행할까요? 대본 작성, 이어 쓰기, 노드 추출, 검수 승인, 캐릭터 설정 이미지 또는 1번 샷 이미지를 요청할 수 있어요. 전체 제작을 진행하려면 ‘전체 워크플로’를 요청하세요.',
       actions: []
     }
   }
   if (newStory && !all) {
-    return { say: '이번에 알려 준 새 이야기로 대본을 작성합니다.', actions }
+    return { say: '이번에 알려 준 새 이야기로 대본을 작성해요.', actions }
   }
   if (askedExtract && !all) {
-    return { say: '전체 대본의 캐릭터, 장면, 스토리보드 노드를 추출합니다.', actions }
+    return { say: '전체 대본의 캐릭터, 장면, 스토리보드 노드를 추출해요.', actions }
   }
   if (askedContinuePlay && !all) {
-    return { say: '기존 대본의 장면과 대사를 보존하고 이후 장면을 덧붙입니다.', actions }
+    return { say: '기존 대본의 장면과 대사를 보존하고 이후 장면을 덧붙여요.', actions }
   }
   if ((askedPlay || askedBoard || looksLikeBrief) && !all) {
-    return { say: '먼저 전체 대본을 작성합니다. 왼쪽에서 확인한 뒤 ‘계속’이라고 하면 노드 추출을 진행합니다.', actions }
+    return { say: '먼저 전체 대본을 작성해요. 왼쪽에서 확인한 뒤 ‘계속’이라고 하면 노드 추출을 진행해요.', actions }
   }
-  return { say: '요청한 작업을 진행합니다.', actions }
+  return { say: '요청한 작업을 진행해요.', actions }
 }

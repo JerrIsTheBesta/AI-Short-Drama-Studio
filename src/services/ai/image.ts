@@ -489,7 +489,7 @@ async function realZealmanImage(
 ): Promise<ImageGenOutput> {
   const cfg = imageConfig(input.model)
   const root = normalizeZealmanBaseUrl(String(cfg.baseUrl || '').trim())
-  if (!root) throw new Error('[image] Zealman에서 이미지를 생성하려면 설정 → Zealman 미러에서 Base URL을 입력하세요.')
+  if (!root) throw new Error('[image] Zealman에서 이미지를 생성하려면 설정 → Zealman 미러에서 Base URL을 입력해 주세요.')
   const workflow = zealmanImageWorkflowById(cfg.model) || ZEALMAN_IMAGE_WORKFLOWS[0]
   const prompt = await prepareMediaPrompt('image', buildPrompt(input, Boolean(input.referenceImages?.length)), input.signal, 10000)
   const width = Math.max(256, Math.round(input.width) || workflow.defaultWidth)
@@ -531,7 +531,7 @@ async function realZealmanImage(
   } catch {
     throw new Error('[image] Zealman 작업이 제출됐지만 응답이 JSON 형식이 아닙니다.')
   }
-  if (data?.success === false) throw new Error(`[image] Zealman 작업 제출에 실패했어요.${uiPunctuation.colon}${data?.error || text.slice(0, 800)}`)
+  if (data?.success === false) throw new Error(`[image] Zealman 작업 제출에 실패했습니다.${uiPunctuation.colon}${data?.error || text.slice(0, 800)}`)
   const promptId = String(data?.prompt_id || '').trim()
   if (!promptId) throw new Error('[image] Zealman 응답에 prompt_id가 없습니다.')
 

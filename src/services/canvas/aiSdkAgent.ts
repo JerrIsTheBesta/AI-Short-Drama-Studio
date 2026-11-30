@@ -20,7 +20,7 @@ const nodeLabel = z.string().describe('User-facing node label in Korean')
 const visualPrompt = z.string().describe('English still frame description')
 const imagePrompt = z.string().describe('English image generation prompt')
 const videoPrompt = z.string().describe('English video direction with opening composition, action, camera movement and final frame')
-const voiceover = z.string().describe('Speaker: exact spoken line. Use Korean for new dialogue.')
+const voiceover = z.string().describe('Speaker: exact spoken line. Use the project dialogue language for newly written lines.')
 const duration = z.number().describe('Duration in seconds')
 const cameraMovement = z.enum(['static', 'push', 'pull', 'pan', 'tilt', 'orbit']).describe('Camera movement')
 const extractStage = z.enum(['subjects', 'scenes', 'shots']).describe('Extract this stage only')
@@ -35,8 +35,8 @@ function canvasTool(description: string, shape: Record<string, z.ZodType>) {
 
 export const studioAgentTools = {
   seed_script: canvasTool('Write the original story from recent user turns into the draft before writing a new script.', { text }),
-  generate_play: canvasTool('Write a complete Markdown screenplay in Korean. Do not extract the cast or shots in this action.', { text: text.optional() }),
-  continue_play: canvasTool('Append new Korean scenes while preserving existing scenes and any supplied dialogue.', { text: text.optional() }),
+  generate_play: canvasTool('Write a complete Markdown screenplay using the project dialogue language for speech and Korean for scene descriptions. Do not extract the cast or shots in this action.', { text: text.optional() }),
+  continue_play: canvasTool('Append new scenes using the project dialogue language for speech and Korean for scene descriptions. Preserve existing scenes and supplied dialogue.', { text: text.optional() }),
   extract_cast: canvasTool('Extract characters, locations or storyboard text from the script. Use extractStage only for explicit extraction or re-extraction. Do not use it to redraw images.', { extractStage: extractStage.optional() }),
   set_visual_style: canvasTool('Apply the confirmed visual style to the project for future characters, locations and shots. Put only the confirmed style in text. Do not rewrite the script or generate assets.', { text }),
   generate_storyboard: canvasTool('Legacy tool name for writing the complete script. Use extract_cast to break it into nodes.', {}),
@@ -103,7 +103,7 @@ const TOOL_NAMES = new Set<string>(Object.keys(studioAgentTools))
 function studioChatModel() {
   const { baseUrl, apiKey, model } = getLlmConfig()
   if (!baseUrl || !apiKey || !model) {
-    throw new Error('설정에서 언어 모델의 주소, 키와 모델 ID를 입력하세요.')
+    throw new Error('설정에서 언어 모델의 주소, 키와 모델 ID를 입력해 주세요.')
   }
   const provider = createOpenAICompatible({
     name: 'studio',
@@ -181,7 +181,7 @@ export async function planStudioActions(options: {
     (call) => enabled.has(call.toolName) && !(call as { invalid?: boolean }).invalid
   )
   if (!calls.length) {
-    if (!answer) throw new Error('언어 모델이 답변이나 유효한 도구 호출을 보내지 않았어요. 다시 시도하거나 모델을 바꿔 주세요.')
+    if (!answer) throw new Error('언어 모델이 답변이나 유효한 도구 호출을 보내지 않았습니다. 다시 시도하거나 모델을 바꾸십시오.')
     const parsed = jsonPlan(answer)
     const known = parsed.actions.filter((action) => enabled.has(String(action.tool || '')))
     return {

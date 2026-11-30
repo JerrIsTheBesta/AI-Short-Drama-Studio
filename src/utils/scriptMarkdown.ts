@@ -406,7 +406,7 @@ export function normalizeImportedMarkdown(text: string): string {
 /** 외부 Markdown에서 대본 필드를 구성한다. */
 export function importedPlayFields(markdown: string, filename = '') {
   const content = normalizeImportedMarkdown(markdown)
-  if (!content) throw new Error('대본 파일이 비어 있어요.')
+  if (!content) throw new Error('대본 파일이 비어 있습니다.')
   return {
     content,
     topic: inferMarkdownTitle(content, filename),

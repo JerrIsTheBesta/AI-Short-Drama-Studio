@@ -125,7 +125,7 @@ export function recommendProjectElevenLabsVoice(
   fallback: string, description?: string, language: DialogueLanguage = dialogueLanguage(undefined)
 ) {
   const taken = new Set(subjects.flatMap(({ elevenLabsVoiceId }) => elevenLabsVoiceId ? [elevenLabsVoiceId] : []))
-  if (!speakerId) return fallback || recommendElevenLabsVoice(description, voices, taken, language)?.id
+  if (!speakerId) return fallback || recommendElevenLabsVoice(description, voices, undefined, language)?.id
   for (const subject of subjects) {
     const voice = subject.elevenLabsVoiceId || recommendElevenLabsVoice(
       subject.voicePrompt?.trim() || (subject.id === speakerId ? description : undefined), voices, taken, language

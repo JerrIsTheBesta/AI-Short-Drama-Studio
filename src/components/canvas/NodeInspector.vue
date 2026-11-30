@@ -807,7 +807,7 @@ async function optimizeVideoPrompt() {
       <p v-else-if="node.type === 'final'" class="hint">
         {{ $t('nodeInspector.videoPreviewHint') }}
       </p>
-      <p v-else-if="gateBlocked" class="hint">{{ $t('common.reviewScript') }}</p>
+      <p v-else-if="gateBlocked" class="hint">{{ $t($i18n.locale === 'ko' ? 'common.reviewScriptHint' : 'common.reviewScript') }}</p>
 
       <AspectRatioSeg v-if="showAspect" v-model="nodeAspectRatio" />
 

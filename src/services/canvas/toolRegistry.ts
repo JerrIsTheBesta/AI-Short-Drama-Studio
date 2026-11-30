@@ -194,7 +194,7 @@ export function preflightRegisteredTool(raw: unknown): ToolPreflight {
 
   if (action.tool === 'generate_shot_image') {
     const shot = shotFor(action)
-    if (!shot) throw new AgentToolError(`샷을 찾을 수 없어요. (${action.shotId})`, action.tool, 'invalid_action', true)
+    if (!shot) throw new AgentToolError(`샷을 찾을 수 없습니다. (${action.shotId})`, action.tool, 'invalid_action', true)
     if (shot.imageAssetId && !action.regenerate) return { state: 'skip', detail: `${shot.index + 1}번 샷의 키프레임이 이미 있어요.` }
     if (stillModeForShot(shot, project) !== 'keyframe') {
       return { state: 'skip', detail: `${shot.index + 1}번 샷의 영상 모델에는 키프레임이 필요 없습니다.` }
@@ -371,8 +371,8 @@ export function verifyRegisteredTool(raw: unknown): string | null {
     case 'continue_play':
       return project.script?.playReady && project.script.content?.trim() ? null : '전체 대본이 프로젝트에 저장되지 않았습니다.'
     case 'extract_cast':
-      if (action.extractStage === 'scenes') return project.scenes?.length ? null : '프로젝트에 장면 노드를 넣지 못했어요.'
-      if (action.extractStage === 'shots') return project.shots.length ? null : '프로젝트에 스토리보드 노드를 넣지 못했어요.'
+      if (action.extractStage === 'scenes') return project.scenes?.length ? null : '프로젝트에 장면 노드를 추가하지 못했습니다.'
+      if (action.extractStage === 'shots') return project.shots.length ? null : '프로젝트에 스토리보드 노드를 추가하지 못했습니다.'
       return (project.subjects ?? []).length ? null : '캐릭터 노드가 프로젝트에 저장되지 않았습니다.'
     case 'generate_sheet': {
       const subject = (project.subjects ?? []).find((item) => item.id === action.subjectId)
@@ -497,7 +497,7 @@ const definitions: ToolDefinition[] = [
     async execute(action) {
       const project = useProjectStore()
       const script = project.current?.script
-      if (!script) throw new AgentToolError('대본이 없어요. 대본을 만든 뒤 프로젝트 스타일을 선택하세요.', action.tool, 'invalid_action')
+      if (!script) throw new AgentToolError('대본이 없습니다. 대본을 만든 뒤 프로젝트 스타일을 선택해 주세요.', action.tool, 'invalid_action')
       const visualStyleOverride = action.text!.trim()
       project.setScript({ ...script, visualStyleOverride,
         style: inferVisualStyleFromText(visualStyleOverride) || script.style })
@@ -510,7 +510,7 @@ const definitions: ToolDefinition[] = [
     async execute(action, ctx) {
       const project = useProjectStore()
       const cur = project.current
-      if (!cur) throw new Error('먼저 프로젝트를 만드세요.')
+      if (!cur) throw new Error('먼저 프로젝트를 만드십시오.')
       const text = String(action.text || '').trim()
       const hasFullPlay = Boolean(
         cur.script?.playReady &&
@@ -526,11 +526,11 @@ const definitions: ToolDefinition[] = [
         /重新写(?:完整)?剧本|重写(?:完整)?剧本|换(?:一个|成).{0,12}(?:故事|剧本)|新故事|新剧本|从头(?:写|开始)|대본(?:을)?\s*다시\s*써|새\s*(?:대본|이야기)/.test(text)
       if (cur.script?.origin === 'imported' && !explicitReplace) {
         ctx.onLog('가져온 대본의 원문을 유지합니다.')
-        return '가져온 대본의 본문을 보존합니다. 스토리보드는 바로 추출할 수 있습니다. 다시 쓰려면 ‘대본을 다시 써 줘’라고 명시하세요.'
+        return '가져온 대본의 본문을 보존해요. 스토리보드는 바로 추출할 수 있어요. 다시 쓰려면 ‘대본을 다시 써 줘’라고 명시하세요.'
       }
       if (hasFullPlay && !explicitReplace) {
         ctx.onLog('전체 대본이 있어 현재 채팅 내용으로 덮어쓰지 않았습니다.')
-        return '기존 전체 대본을 보존합니다. 캐릭터 피드백이나 부분 수정 시에도 본문을 유지합니다.'
+        return '기존 전체 대본을 보존해요. 캐릭터 피드백이나 부분 수정 시에도 본문을 유지해요.'
       }
       const topic = topicFromBrief(text) || cur.name
       const inferred = inferVisualStyleFromText(text)
@@ -554,7 +554,7 @@ const definitions: ToolDefinition[] = [
         })
       }
       ctx.onLog('원고를 저장했습니다.')
-      return '원고를 준비했습니다.'
+      return '원고를 준비했어요.'
     }
   },
   {
@@ -566,7 +566,7 @@ const definitions: ToolDefinition[] = [
         brief: action.text
       })
       revealCanvas('script')
-      return '전체 대본을 작성했습니다. 다음은 캐릭터 추출 단계입니다.'
+      return '전체 대본을 작성했어요. 다음은 캐릭터 추출 단계예요.'
     }
   },
   {
@@ -578,7 +578,7 @@ const definitions: ToolDefinition[] = [
         hint: action.text
       })
       revealCanvas('script')
-      return '기존 장면을 보존하고 이후 장면을 이어 썼습니다. 노드를 이미 추출했다면 ‘스토리보드 키프레임’ 그룹에서 ‘다시 추출’을 눌러 새 장면을 동기화하세요.'
+      return '기존 장면을 보존하고 이후 장면을 이어 썼어요. 노드를 이미 추출했다면 ‘스토리보드 키프레임’ 그룹에서 ‘다시 추출’을 눌러 새 장면을 동기화하세요.'
     }
   },
   {
@@ -590,7 +590,7 @@ const definitions: ToolDefinition[] = [
         brief: action.text
       })
       revealCanvas('script')
-      return '1단계인 전체 대본 작성을 마쳤습니다. ‘계속’이라고 하면 캐릭터를 추출합니다.'
+      return '1단계인 전체 대본 작성을 마쳤습니다. ‘계속’이라고 하면 캐릭터를 추출해요.'
     }
   },
   {
@@ -603,11 +603,11 @@ const definitions: ToolDefinition[] = [
       if (!isPlayReady(script) && !script?.content?.trim()) {
         await runGeneratePlay(ctx.onLog, ctx.signal)
         revealCanvas('script')
-        return '전체 대본이 없어 먼저 작성했습니다. 노드를 추출하려면 ‘노드 추출’을 다시 누르세요.'
+        return '전체 대본이 없어 먼저 작성했어요. 노드를 추출하려면 ‘노드 추출’을 다시 누르세요.'
       }
       const start = action.extractStage || nextExtractStage(project.current)
       if (!start) {
-        throw new Error('캐릭터, 장면, 스토리보드를 모두 추출했습니다. 특정 그룹을 바꾸려면 해당 그룹의 ‘다시 추출’을 누르거나 다시 추출할 그룹을 알려 주세요.')
+        throw new Error('캐릭터, 장면, 스토리보드를 모두 추출했습니다. 특정 그룹을 바꾸려면 해당 그룹의 ‘다시 추출’을 누르거나 다시 추출할 그룹을 알리십시오.')
       }
       await runExtractStoryboard(ctx.onLog, ctx.signal, undefined, start)
       revealCanvas(
@@ -643,7 +643,7 @@ const definitions: ToolDefinition[] = [
       const project = useProjectStore()
       project.setPlayApproved(true)
       await project.save()
-      return '대본을 승인했습니다.'
+      return '대본을 승인했어요.'
     }
   },
   {
@@ -675,7 +675,7 @@ const definitions: ToolDefinition[] = [
       }
       await project.save()
       revealCanvas(`shotImage:${shot.id}`)
-      return `${shot.index + 1}번 샷을 부분 수정하고 영향받은 후속 산출물을 무효화했습니다.`
+      return `${shot.index + 1}번 샷을 부분 수정하고 영향받은 후속 산출물을 무효화했어요.`
     }
   },
   {
@@ -686,13 +686,13 @@ const definitions: ToolDefinition[] = [
       if (!sub) throw new Error(`대상 ${action.subjectId}을 찾을 수 없습니다.`)
       await runCanvasNode(`subject:${sub.id}`, progress(ctx), ctx.signal)
       revealCanvas(`subject:${sub.id}`)
-      return `${sub.name}의 4면 설정 이미지를 생성했습니다.`
+      return `${sub.name}의 4면 설정 이미지를 생성했어요.`
     }
   },
   {
     name: 'generate_all_sheets', phase: 1, timeoutMs: 600_000,
     estimate: () => ({ calls: counts().sheets, seconds: counts().sheets * 90 }),
-    async execute(_action, ctx) { await generateMissingSheets(ctx.onLog, ctx.signal); return '4면 설정 이미지를 모두 생성했습니다.' }
+    async execute(_action, ctx) { await generateMissingSheets(ctx.onLog, ctx.signal); return '4면 설정 이미지를 모두 생성했어요.' }
   },
   {
     name: 'generate_all_prop_sheets', phase: 1, timeoutMs: 600_000,
@@ -710,13 +710,13 @@ const definitions: ToolDefinition[] = [
       const scene = (p.scenes ?? []).find((s) => s.id === action.sceneId)
       if (!scene) throw new Error(`장면 ${action.sceneId}을 찾을 수 없습니다.`)
       await runCanvasNode(`scene:${scene.id}`, progress(ctx), ctx.signal)
-      return `${scene.name}의 장면 기준 이미지를 생성했습니다.`
+      return `${scene.name}의 장면 기준 이미지를 생성했어요.`
     }
   },
   {
     name: 'generate_all_scenes', phase: 1, timeoutMs: 600_000,
     estimate: () => ({ calls: counts().scenes, seconds: counts().scenes * 45 }),
-    async execute(_action, ctx) { await generateMissingPlates(ctx.onLog, ctx.signal); return '장면 기준 이미지를 모두 생성했습니다.' }
+    async execute(_action, ctx) { await generateMissingPlates(ctx.onLog, ctx.signal); return '장면 기준 이미지를 모두 생성했어요.' }
   },
   {
     name: 'generate_shot_board', phase: 2, timeoutMs: 240_000, required: ['shotId'], estimate: oneImage,
@@ -724,11 +724,11 @@ const definitions: ToolDefinition[] = [
       const project = useProjectStore().current
       const shot = project?.shots.find((item) => item.id === action.shotId)
       const mode = shot && project ? stillModeForShot(shot, project) : 'identity'
-      if (mode === 'identity') return '현재 영상 모델에 스토리 개요판이나 키프레임이 필요 없습니다.'
+      if (mode === 'identity') return '현재 영상 모델에 스토리 개요판이나 키프레임이 필요 없어요.'
       const nodeId = mode === 'storyboard' ? `shotBoard:${action.shotId}` : `shotImage:${action.shotId}`
       await runCanvasNode(nodeId, progress(ctx), ctx.signal)
       revealCanvas(nodeId)
-      return mode === 'storyboard' ? '스토리 개요판을 생성했습니다.' : '키프레임을 생성했습니다.'
+      return mode === 'storyboard' ? '스토리 개요판을 생성했어요.' : '키프레임을 생성했어요.'
     }
   },
   {
@@ -738,10 +738,10 @@ const definitions: ToolDefinition[] = [
       const project = useProjectStore().current
       if (project && shotsMissingStoryboard(project).length) {
         await generateMissingBoards(ctx.onLog, ctx.signal)
-        return '스토리 개요판을 모두 생성했습니다.'
+        return '스토리 개요판을 모두 생성했어요.'
       }
       await generateMissingImages(ctx.onLog, ctx.signal)
-      return '키프레임을 모두 생성했습니다.'
+      return '키프레임을 모두 생성했어요.'
     }
   },
   {
@@ -749,13 +749,13 @@ const definitions: ToolDefinition[] = [
     async execute(action, ctx) {
       await runCanvasNode(`shotImage:${action.shotId}`, progress(ctx), ctx.signal)
       revealCanvas(`shotImage:${action.shotId}`)
-      return '키프레임을 생성했습니다.'
+      return '키프레임을 생성했어요.'
     }
   },
   {
     name: 'generate_all_images', phase: 3, timeoutMs: 900_000,
     estimate: () => ({ calls: counts().images, seconds: counts().images * 45 }),
-    async execute(_action, ctx) { await generateMissingImages(ctx.onLog, ctx.signal); return '키프레임을 모두 생성했습니다.' }
+    async execute(_action, ctx) { await generateMissingImages(ctx.onLog, ctx.signal); return '키프레임을 모두 생성했어요.' }
   },
   {
     name: 'generate_shot_frames', phase: 3, timeoutMs: 300_000, required: ['shotId'],
@@ -765,7 +765,7 @@ const definitions: ToolDefinition[] = [
       if (!shot) throw new AgentToolError(`스토리보드 샷 ${action.shotId}을 찾을 수 없습니다.`, action.tool, 'invalid_action', true)
       await generateShotFramePair(shot, (msg) => ctx.onLog?.(msg), ctx.signal)
       revealCanvas(`shotFrames:${action.shotId}`)
-      return `${shot.index + 1}번 샷의 시작·끝 프레임을 생성했습니다.`
+      return `${shot.index + 1}번 샷의 시작·끝 프레임을 생성했어요.`
     }
   },
   {
@@ -776,12 +776,12 @@ const definitions: ToolDefinition[] = [
       const targets = (p?.shots ?? [])
         .filter((s) => !s.firstFrameAssetId || !s.lastFrameAssetId)
         .sort((a, b) => a.index - b.index)
-      if (!targets.length) return '모든 샷에 시작·끝 프레임이 있습니다.'
+      if (!targets.length) return '모든 샷에 시작·끝 프레임이 있어요.'
       // 이전 샷의 끝 프레임을 쓰므로 샷 번호순으로 실행한다.
       for (const shot of targets) {
         await generateShotFramePair(shot, (msg) => ctx.onLog?.(msg), ctx.signal)
       }
-      return `${targets.length}개 샷의 시작·끝 프레임을 샷 번호 순서대로 생성했습니다.`
+      return `${targets.length}개 샷의 시작·끝 프레임을 샷 번호 순서대로 생성했어요.`
     }
   },
   {
@@ -789,7 +789,7 @@ const definitions: ToolDefinition[] = [
     async execute(action, ctx) {
       await runCanvasNode(`shotVideo:${action.shotId}`, progress(ctx), ctx.signal)
       revealCanvas(`shotVideo:${action.shotId}`)
-      return '스토리보드 샷 영상을 생성했습니다.'
+      return '스토리보드 샷 영상을 생성했어요.'
     }
   },
   {
@@ -798,24 +798,24 @@ const definitions: ToolDefinition[] = [
       const n = counts().videos
       return { calls: n, seconds: n ? Math.ceil(n / VIDEO_GEN_CONCURRENCY) * 180 : 0 }
     },
-    async execute(_action, ctx) { await generateMissingVideos(ctx.onLog, ctx.signal); return '영상을 모두 생성했습니다.' }
+    async execute(_action, ctx) { await generateMissingVideos(ctx.onLog, ctx.signal); return '영상을 모두 생성했어요.' }
   },
   {
     name: 'generate_audio', phase: 5, timeoutMs: 180_000, required: ['shotId'], estimate: oneAudio,
-    async execute(action, ctx) { await runCanvasNode(`audio:${action.shotId}`, progress(ctx), ctx.signal); return '내레이션을 생성했습니다.' }
+    async execute(action, ctx) { await runCanvasNode(`audio:${action.shotId}`, progress(ctx), ctx.signal); return '내레이션을 생성했어요.' }
   },
   {
     name: 'generate_all_audio', phase: 5, timeoutMs: 600_000,
     estimate: () => ({ calls: counts().audio, seconds: counts().audio * 20 }),
-    async execute(_action, ctx) { await generateMissingAudio(ctx.onLog, ctx.signal); return '내레이션을 모두 생성했습니다.' }
+    async execute(_action, ctx) { await generateMissingAudio(ctx.onLog, ctx.signal); return '내레이션을 모두 생성했어요.' }
   },
   {
     name: 'sync_canvas', phase: 6, timeoutMs: 5_000, estimate: noCost,
-    async execute() { useProjectStore().syncCanvasFromProject(); revealCanvas(); return '캔버스를 동기화했습니다.' }
+    async execute() { useProjectStore().syncCanvasFromProject(); revealCanvas(); return '캔버스를 동기화했어요.' }
   },
   {
     name: 'focus_node', phase: 6, timeoutMs: 5_000, required: ['nodeId'], estimate: noCost,
-    async execute(action) { revealCanvas(action.nodeId); return '노드로 이동했습니다.' }
+    async execute(action) { revealCanvas(action.nodeId); return '노드로 이동했어요.' }
   },
   {
     name: 'create_image_node', phase: 2, timeoutMs: 5_000, required: ['text'], estimate: noCost,
@@ -847,7 +847,7 @@ const definitions: ToolDefinition[] = [
         }
       }
       revealCanvas(id)
-      return `이미지 노드 ${id}을 만들고 프롬프트를 저장했습니다. ${linked} run_node로 생성할 수 있습니다.`
+      return `이미지 노드 ${id}을 만들고 프롬프트를 저장했어요. ${linked} run_node로 생성할 수 있어요.`
     }
   },
   {
@@ -886,7 +886,7 @@ const definitions: ToolDefinition[] = [
         }
       }
       revealCanvas(id)
-      return `영상 노드 ${id}을 만들고 동작 프롬프트를 저장했습니다. ${linked} run_node로 생성할 수 있습니다.`
+      return `영상 노드 ${id}을 만들고 동작 프롬프트를 저장했어요. ${linked} run_node로 생성할 수 있어요.`
     }
   },
   {
@@ -906,7 +906,7 @@ const definitions: ToolDefinition[] = [
       const node = canvas?.nodes.find((n) => n.id === action.nodeId)
       if (!canvas || !node) throw new Error(`캔버스 노드 ${action.nodeId}을 찾을 수 없습니다.`)
       if (node.type !== 'imageGen' && node.type !== 'videoGen') {
-        throw new Error('delete_node는 자유 이미지·영상 노드를 삭제합니다. 대본, 캐릭터 설정, 스토리보드 노드는 캔버스에서 직접 삭제하세요.')
+        throw new Error('delete_node는 자유 이미지·영상 노드를 삭제합니다. 대본, 캐릭터 설정, 스토리보드 노드는 캔버스에서 직접 삭제해 주세요.')
       }
       const label = node.data.label || node.id
       for (const other of canvas.nodes) {
@@ -917,7 +917,7 @@ const definitions: ToolDefinition[] = [
       }
       project.removeCanvasNode(node.id)
       await project.save()
-      return `‘${label}’ 노드와 관련 연결, 다른 노드에서 이 노드를 쓰던 참조 이미지 항목을 삭제했습니다.`
+      return `‘${label}’ 노드와 관련 연결, 다른 노드에서 이 노드를 쓰던 참조 이미지 항목을 삭제했어요.`
     }
   },
   {
@@ -932,7 +932,7 @@ const definitions: ToolDefinition[] = [
         p.canvas = rebuildCanvasGraph(p, false)
       }
       await project.save()
-      return '캔버스를 대본 → 캐릭터 설정·장면 → 스토리보드 순서로 재배치했습니다.'
+      return '캔버스를 대본 → 캐릭터 설정·장면 → 스토리보드 순서로 재배치했어요.'
     }
   },
   {
@@ -1011,17 +1011,17 @@ const definitions: ToolDefinition[] = [
       const node = project.current?.canvas?.nodes.find((item) => item.id === action.nodeId)
       if (!node) throw new Error(`캔버스 노드 ${action.nodeId}을 찾을 수 없습니다.`)
       if (node.type === 'subject' || node.type === 'scene') {
-        if (!action.text?.trim()) throw new AgentToolError('새 이미지 프롬프트 전체를 입력하세요.', action.tool, 'invalid_action')
+        if (!action.text?.trim()) throw new AgentToolError('새 이미지 프롬프트 전체를 입력해 주세요.', action.tool, 'invalid_action')
         if (node.type === 'subject' && node.data.subjectId) {
           project.updateSubject(node.data.subjectId, { sheetPrompt: action.text })
         } else if (node.type === 'scene' && node.data.sceneId) {
           project.updateScene(node.data.sceneId, { platePrompt: action.text })
-        } else throw new AgentToolError('노드에 인물이나 장면을 연결하세요.', action.tool, 'invalid_action')
+        } else throw new AgentToolError('노드에 인물이나 장면을 연결해 주세요.', action.tool, 'invalid_action')
         await project.save()
         return '이미지 프롬프트를 바꿨어요. 기존 이미지는 보관하고, 노드를 실행하면 새 이미지를 만들어요.'
       }
       if (node.type !== 'imageGen' && node.type !== 'videoGen') {
-        throw new Error('update_node는 자유 이미지·영상 노드에 사용합니다. 스토리보드 샷은 revise_shot으로 수정하세요.')
+        throw new Error('update_node는 자유 이미지·영상 노드에 사용합니다. 스토리보드 샷은 revise_shot으로 수정해 주세요.')
       }
       if (action.text === undefined && action.duration === undefined && action.nodeLabel === undefined) {
         throw new Error('update_node에는 prompt(text), duration, label 중 하나 이상이 필요합니다.')
@@ -1038,12 +1038,12 @@ const definitions: ToolDefinition[] = [
       node.error = undefined
       await project.save()
       revealCanvas(node.id)
-      return `노드 ${node.id}을 갱신했습니다. 기존 결과를 무효화했으며 run_node로 다시 생성할 수 있습니다.`
+      return `노드 ${node.id}을 갱신했어요. 기존 결과를 무효화했으며 run_node로 다시 생성할 수 있어요.`
     }
   },
   {
     name: 'run_node', phase: 2, timeoutMs: 30 * 60_000, required: ['nodeId'], estimate: oneImage,
-    async execute(action, ctx) { await runCanvasNode(action.nodeId!, progress(ctx), ctx.signal); return '노드 실행을 완료했습니다.' }
+    async execute(action, ctx) { await runCanvasNode(action.nodeId!, progress(ctx), ctx.signal); return '노드 실행을 완료했어요.' }
   },
   {
     name: 'optimize_node_prompt', phase: 2, timeoutMs: 240_000, required: ['nodeId'], estimate: oneLlm,
@@ -1070,7 +1070,7 @@ const definitions: ToolDefinition[] = [
       project.setCanvasNodePrompt(node.id, result.prompt)
       await project.save()
       revealCanvas(node.id)
-      return `${result.note}(‘${node.data.label || node.id}’에 저장했습니다.)\n\n\`\`\`\n${result.prompt}\n\`\`\``
+      return `${result.note}(‘${node.data.label || node.id}’에 저장했어요.)\n\n\`\`\`\n${result.prompt}\n\`\`\``
     }
   },
   {
@@ -1080,7 +1080,7 @@ const definitions: ToolDefinition[] = [
       const scope = /项目|本剧|这部|이 프로젝트|이 작품/.test(action.text || '') ? 'project' : 'global'
       const entry = await rememberMemory(action.text!, { scope })
       if (!entry) throw new Error('저장할 기억 내용이 없습니다.')
-      return `${scope === 'global' ? '장기 기억' : '이 프로젝트의 기억'}에 저장했습니다. ${entry.content}`
+      return `${scope === 'global' ? '장기 기억' : '이 프로젝트의 기억'}에 저장했어요. ${entry.content}`
     }
   },
   {
@@ -1089,7 +1089,7 @@ const definitions: ToolDefinition[] = [
       const { forgetMemory } = await import('@/services/memory/memoryStore')
       const removed = await forgetMemory(action.text!)
       if (!removed) throw new Error('일치하는 기억을 찾지 못했습니다.')
-      return `기억을 삭제했습니다. ${removed}`
+      return `기억을 삭제했어요. ${removed}`
     }
   }
 ]
@@ -1105,10 +1105,10 @@ export function validateToolAction(raw: unknown): AgentToolAction {
   const definition = registry.get(name)
   if (!definition) throw new AgentToolError(`허용되지 않는 도구입니다. ${name || '이름 없음'}`, name, 'invalid_action')
   if (action.extractStage !== undefined && !['subjects', 'scenes', 'shots'].includes(String(action.extractStage))) {
-    throw new AgentToolError('추출 범위는 subjects, scenes, shots 중 하나여야 해요.', name, 'invalid_action')
+    throw new AgentToolError('추출 범위는 subjects, scenes, shots 중 하나여야 합니다.', name, 'invalid_action')
   }
   if (action.regenerate !== undefined && typeof action.regenerate !== 'boolean') {
-    throw new AgentToolError('regenerate에는 불리언 값을 사용하세요.', name, 'invalid_action')
+    throw new AgentToolError('regenerate에는 불리언 값을 사용해 주세요.', name, 'invalid_action')
   }
   for (const key of definition.required ?? []) {
     if (typeof action[key] !== 'string' || !String(action[key]).trim()) {
@@ -1116,7 +1116,7 @@ export function validateToolAction(raw: unknown): AgentToolAction {
     }
   }
   if (action.referenceIndex !== undefined && (!Number.isSafeInteger(action.referenceIndex) || Number(action.referenceIndex) < 1)) {
-    throw new AgentToolError('참조 이미지 번호는 1부터 시작해야 해요.', name, 'invalid_action')
+    throw new AgentToolError('참조 이미지 번호는 1부터 시작해야 합니다.', name, 'invalid_action')
   }
   return {
     tool: name,

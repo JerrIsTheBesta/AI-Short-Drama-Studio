@@ -31,9 +31,9 @@ export function isSelectedTextEdit(text: string, node?: CanvasNode | null): bool
 export async function editSelectedCanvasText(text: string, node: CanvasNode, signal?: AbortSignal): Promise<string> {
   const project = useProjectStore()
   const current = project.current
-  if (!current) throw new Error('프로젝트를 먼저 열어 주세요.')
+  if (!current) throw new Error('프로젝트를 먼저 여십시오.')
   const source = node.type === 'script' ? current.script?.content || '' : node.data.prompt || ''
-  if (!source.trim()) throw new Error('선택한 텍스트가 비어 있어요.')
+  if (!source.trim()) throw new Error('선택한 텍스트가 비어 있습니다.')
   const resp = await callLLM({
     signal,
     temperature: 0.4,
@@ -48,9 +48,9 @@ export async function editSelectedCanvasText(text: string, node: CanvasNode, sig
     ]
   })
   const next = String(resp.content || '').trim()
-  if (!next) throw new Error('수정한 내용을 받지 못했어요.')
+  if (!next) throw new Error('수정한 내용을 받지 못했습니다.')
   if (node.type === 'script') {
-    if (!current.script) throw new Error('프로젝트에 대본이 없어요.')
+    if (!current.script) throw new Error('프로젝트에 대본이 없습니다.')
     project.setScript({ ...current.script, content: next })
   } else {
     project.setCanvasNodePrompt(node.id, next)
@@ -75,7 +75,7 @@ export async function runSelectedNodeShortcut(
     return editSelectedCanvasText(request, node, signal)
   }
   if (node.type !== 'imageGen' && node.type !== 'videoGen') {
-    throw new Error('수정할 이미지, 영상 또는 스토리보드 텍스트를 선택하세요.')
+    throw new Error('수정할 이미지, 영상 또는 스토리보드 텍스트를 선택해 주세요.')
   }
   const project = useProjectStore()
   const { optimizeNodePrompt } = await import('@/services/ai/promptCoach')

@@ -350,7 +350,7 @@ export async function autodlRequest(
   if (isDesktop()) {
     const api = desktop()
     if (typeof api.autodlFetch !== 'function') {
-      throw new Error('AI Short Drama Studio를 완전히 종료한 뒤 다시 시작하세요. 데스크톱 앱에 새 AutoDL 연결이 필요합니다.')
+      throw new Error('AI Short Drama Studio를 완전히 종료한 뒤 다시 시작해 주세요. 데스크톱 앱에 새 AutoDL 연결이 필요합니다.')
     }
     const headers = init.headers || {}
     const res = await providerRequest(init.signal, (requestId) => api.autodlFetch({
@@ -412,7 +412,7 @@ async function dashscopeRequest(
   if (isDesktop()) {
     const api = desktop()
     if (typeof api.dashscopeFetch !== 'function') {
-      throw new Error('AI Short Drama Studio를 완전히 종료한 뒤 다시 시작하세요. 데스크톱 앱에 새 Bailian 연결이 필요합니다.')
+      throw new Error('AI Short Drama Studio를 완전히 종료한 뒤 다시 시작해 주세요. 데스크톱 앱에 새 Bailian 연결이 필요합니다.')
     }
     const res = await providerRequest(init.signal, (requestId) => api.dashscopeFetch({
       requestId,
@@ -745,7 +745,7 @@ async function realWorkflowVideo(
     const submitCode = String(submitData?.code ?? '')
     taskId = taskIdOf(submitData)
     if (submitCode && !/^success$/i.test(submitCode) && !taskId) {
-      throw new Error(`[video] 작업 제출에 실패했어요.${uiPunctuation.colon}${submitData?.msg || submitCode}\n${submitText.slice(0, 400)}`)
+      throw new Error(`[video] 작업 제출에 실패했습니다.${uiPunctuation.colon}${submitData?.msg || submitCode}\n${submitText.slice(0, 400)}`)
     }
     if (!taskId) {
       throw new Error(`[video] 제출 응답에 task_id가 없습니다.\n원본 응답 ${submitText.slice(0, 400)}`)
@@ -787,7 +787,7 @@ async function realWorkflowVideo(
       continue
     }
     if (pollResp.status === 401 || pollResp.status === 403) {
-      throw new Error(`[video] 상태 조회가 거부됐습니다(${pollResp.status}). 설정에서 AutoDL 토큰을 확인하세요.`)
+      throw new Error(`[video] 상태 조회가 거부됐습니다(${pollResp.status}). 설정에서 AutoDL 토큰을 확인해 주세요.`)
     }
     const pollText = await pollResp.text()
     let pollData: any = null
@@ -845,7 +845,7 @@ async function realWorkflowVideo(
     onProgress?.(`생성 중… ${elapsed}s${status ? uiPunctuation.parenthetical(status) : ''}`)
   }
 
-  throw new Error(`[video] 영상 생성 시간이 30분을 초과했어요.${uiPunctuation.comma}task_id=${taskId}`)
+  throw new Error(`[video] 영상 생성 시간이 30분을 초과했습니다.${uiPunctuation.comma}task_id=${taskId}`)
 }
 
 /** Bailian wan3.0-video-prime는 이미지 한 장을 시작 프레임으로, 여러 장을 reference_image로 사용한다. 해상도는 노드의 480P, 720P, 1080P 선택을 따른다. */
@@ -881,7 +881,7 @@ async function realWanVideo(
 
   const targetDuration = nearestVideoDuration(input.duration || 5, videoDurationCapability({ model: 'wan-prime' }).durations)
   const prompt = await prepareVideoPrompt(input, input.prompt.trim(), 20000)
-  if (!prompt) throw new Error('[video] 먼저 프롬프트를 작성하세요.')
+  if (!prompt) throw new Error('[video] 먼저 프롬프트를 작성해 주세요.')
 
   const wanChoices = videoResolutionChoices({ model: 'wan-prime' })
   const wanTier = pickDocVideoResolution(input.videoResolution, wanChoices) || '720p'
@@ -918,7 +918,7 @@ async function realWanVideo(
     )
   } catch (error: any) {
     if (isTimeoutAbort(error, submitCtl.signal)) {
-      throw new Error('Wan 요청이 10분을 넘었어요. 네트워크를 확인하거나 참조 이미지 크기를 줄여 주세요.')
+      throw new Error('Wan 요청이 10분을 넘었습니다. 네트워크를 확인하거나 참조 이미지 크기를 줄이십시오.')
     }
     throw new Error(`[video] Bailian에 연결할 수 없습니다. ${error?.message || String(error)}`)
   } finally {
@@ -998,14 +998,14 @@ async function realWanVideo(
       )
     }
     if (status === 'UNKNOWN') {
-      throw new Error('[video] Wan 작업이 만료됐습니다. 다시 생성하세요.')
+      throw new Error('[video] Wan 작업이 만료됐습니다. 다시 생성해 주세요.')
     }
     if (status === 'SUCCEEDED' && !videoUrl) {
       throw new Error(`[video] Wan 작업이 완료됐지만 영상 주소가 없습니다.\n${pollText.slice(0, 800)}`)
     }
   }
 
-  throw new Error(`[video] Wan 생성 시간이 15분을 초과했어요.${uiPunctuation.comma}task_id=${taskId}`)
+  throw new Error(`[video] Wan 생성 시간이 15분을 초과했습니다.${uiPunctuation.comma}task_id=${taskId}`)
 }
 
 /** 미리보기와 실제 생성이 같은 ComfyUI 및 MiniMax H3 프롬프트를 사용한다.
@@ -1090,7 +1090,7 @@ async function realApimartVideo(
     throw new Error(translate('providerErrors.videoApimartKey'))
   }
   const prompt = await prepareVideoPrompt(input, input.prompt.trim())
-  if (!prompt) throw new Error('[video] 영상 설명을 입력하세요.')
+  if (!prompt) throw new Error('[video] 영상 설명을 입력해 주세요.')
   const images: Blob[] = []
   if (input.imageBlob) images.push(input.imageBlob)
   for (const blob of input.referenceImages || []) images.push(blob)
@@ -1126,7 +1126,7 @@ async function realHttpCustomVideo(
   if (!cfg.baseUrl) throw new Error('[video] 사용자 지정 영상 API 주소가 없습니다.')
   const modelName = String(cfg.workflowId || '').trim()
   if (isApimartHost(cfg.baseUrl) && !modelName) {
-    throw new Error('[video] APIMart 영상 연결의 워크플로 ID에 MiniMax-H3 같은 모델 이름을 입력하세요.')
+    throw new Error('[video] APIMart 영상 연결의 워크플로 ID에 MiniMax-H3 같은 모델 이름을 입력해 주세요.')
   }
   const prompt = await prepareVideoPrompt(input, buildPrompt(input))
   const resolutionChoices = videoResolutionChoices({
@@ -1175,14 +1175,14 @@ async function realZealmanVideo(
   const configuredRoot = String(cfg.zealmanBaseUrl || cfg.baseUrl || '').trim()
   const root = normalizeZealmanBaseUrl(configuredRoot) || configuredRoot.replace(/\/+$/, '')
   const workflow = zealmanWorkflowById(cfg.workflowId || '')
-  if (!root) throw new Error('[video] 먼저 설정 → Zealman 미러에서 Base URL을 입력하세요.')
+  if (!root) throw new Error('[video] 먼저 설정 → Zealman 미러에서 Base URL을 입력해 주세요.')
   if (/^https?:\/\/([^/]+\.)?autodl\.art(?::\d+)?$/i.test(root)) {
-    throw new Error('[video] Zealman 미러에 AutoDL 주소가 설정돼 있습니다. 설정 → Zealman 미러에서 SeetaCloud Base URL을 입력하고 ‘설정 적용’을 클릭하세요.')
+    throw new Error('[video] Zealman 미러에 AutoDL 주소가 설정돼 있습니다. 설정 → Zealman 미러에서 SeetaCloud Base URL을 입력하고 ‘설정 적용’을 클릭해 주세요.')
   }
   if (!workflow) throw new Error(`[video] 인식할 수 없는 Zealman 워크플로 ${cfg.workflowId || '없음'}`)
 
   if (workflow.mode !== 'fl2va' && [input.imageBlob, ...(input.referenceImages || [])].filter(Boolean).length > workflow.maxImages) {
-    throw new Error(`이 워크플로는 참조 이미지 ${workflow.maxImages}장까지 사용할 수 있어요. 참조 이미지를 줄인 뒤 다시 생성하세요.`)
+    throw new Error(`이 워크플로는 참조 이미지 ${workflow.maxImages}장까지 사용할 수 있습니다. 참조 이미지를 줄인 뒤 다시 생성해 주세요.`)
   }
   const blobs = workflow.mode === 'fl2va'
     ? [input.imageBlob, input.lastFrameBlob].filter((item): item is Blob => Boolean(item))

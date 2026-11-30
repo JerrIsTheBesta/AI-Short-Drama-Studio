@@ -631,7 +631,7 @@ function downloadProjectJson() {
         <button class="mini-btn" @click="goTo('edit')">{{ $t('drafts.editTimeline') }}</button>
       </div>
       <div v-if="timeline.length === 0" class="empty-mini">
-        {{ $t('common.emptyTimeline') }}
+        {{ $t($i18n.locale === 'ko' ? 'common.emptyTimelineHint' : 'common.emptyTimeline') }}
       </div>
       <div v-else class="tl-summary">
         <Tag v-for="c in timeline.slice(0, 12)" :key="c.id" type="info" size="sm">
@@ -693,7 +693,7 @@ function downloadProjectJson() {
   <EmptyState
     v-else
     icon="📦"
-    :title="$t('common.emptyProject')"
+    :title="$t($i18n.locale === 'ko' ? 'common.emptyProjectHint' : 'common.emptyProject')"
     :description="$t('drafts.createFirst')"
   >
     <template #action>

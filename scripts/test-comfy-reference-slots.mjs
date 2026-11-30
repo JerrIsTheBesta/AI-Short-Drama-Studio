@@ -108,7 +108,7 @@ await test('슬롯을 늘릴 수 없는 워크플로에서 용량이 부족하�
 })
 await test('업로드가 실패하면 기본 이미지로 대체해 요청하지 않아요.',async()=>{
   const r=await generate(fixture(),1,{failUpload:true})
-  assert.match(r.error?.message,/에셋을 올리지 못했어요/);assert.equal(r.submissions.length,0)
+  assert.match(r.error?.message,/에셋을 올리지 못했습니다/);assert.equal(r.submissions.length,0)
 })
 await test('같은 필드에 두 이미지를 매핑하면 요청을 제출하지 않아요.',async()=>{
   const f=fixture();f.map.bindings.push({...f.map.bindings[1]})

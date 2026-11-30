@@ -133,7 +133,7 @@ ${shotBlock}
 Required content rules
 - Do not invent plot details absent from the source.
 - Avoid boilerplate and reasoning. The prompt field must contain only the complete prompt for the generation model.
-Return JSON only: {"prompt":"Complete refined generation prompt in English","note":"One or two sentences in Korean (한국어) explaining what changed in a polite conversational tone"}.`
+Explain what changed in natural Korean using 해요체 (polite informal), not 합니다체. Return JSON only: {"prompt":"Complete refined generation prompt in English","note":"One or two user-facing sentences in Korean explaining what changed"}.`
 }
 
 async function askOnce(
@@ -199,11 +199,11 @@ export async function optimizeNodePrompt(
   const hint = input.userHint?.trim() || ''
   const script = input.script?.trim() || ''
   if (!current && !hint && !script) {
-    throw new Error('먼저 노드에 생성할 내용을 한 문장으로 쓰거나 이야기 참조 자료를 붙여 넣으세요.')
+    throw new Error('먼저 노드에 생성할 내용을 한 문장으로 쓰거나 이야기 참조 자료를 붙여 넣으십시오.')
   }
   if (getAIMode() === 'mock') return mockExpand(input)
   if (!current) {
-    throw new Error('먼저 노드에 프롬프트를 작성하세요. 원문의 형식을 유지한 채 기존 내용을 구체화합니다.')
+    throw new Error('먼저 노드에 프롬프트를 작성해 주세요. 원문의 형식을 유지한 채 기존 내용을 구체화합니다.')
   }
 
   onProgress?.('원문의 형식에 맞춰 프롬프트를 구체화하는 중…')
@@ -223,11 +223,11 @@ export async function optimizeNodePrompt(
   )
   result = readPrompt(retry.content)
   if (!result || isReasoningDump(result.prompt)) {
-    throw new Error('모델이 프롬프트 대신 분석 과정을 반환했습니다. 다른 모델을 선택하거나 다시 시도하세요.')
+    throw new Error('모델이 프롬프트 대신 분석 과정을 반환했습니다. 다른 모델을 선택하거나 다시 시도해 주세요.')
   }
   breakReason = formatBreakReason(current, result.prompt)
   if (breakReason) {
-    throw new Error(`${breakReason} 원문의 형식을 유지해 다시 시도하세요.`)
+    throw new Error(`${breakReason} 원문의 형식을 유지해 다시 시도해 주세요.`)
   }
   return result
 }

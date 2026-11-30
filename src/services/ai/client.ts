@@ -89,7 +89,7 @@ function llmHttpError(status: number, detail: string, baseUrl: string, provider?
   try { host = new URL(baseUrl).host } catch { /* keep configured URL */ }
   const source = provider === 'vision' ? '비전 모델' : '언어 모델'
   if (status === 401) {
-    return new Error(`[${source}] 인증에 실패했어요(401, ${host}). API 키가 유효하거나 만료되지 않았는지, 이 주소에서 발급한 키인지 확인해 주세요.${detail ? `\n${detail}` : ''}`)
+    return new Error(`[${source}] 인증에 실패했습니다(401, ${host}). API 키가 유효하거나 만료되지 않았는지, 이 주소에서 발급한 키인지 확인해 주세요.${detail ? `\n${detail}` : ''}`)
   }
   return new Error(`[LLM] ${status} ${detail}`)
 }
@@ -101,7 +101,7 @@ function stripRemoteMethod(msg: string): string {
 function friendlyNetworkError(e: unknown): Error {
   const msg = stripRemoteMethod(e instanceof Error ? e.message : String(e ?? ''))
   if (/连不上语言模型|언어 모델(?:에 연결|의 응답을 받는 중 연결)/.test(msg)) return new Error(msg)
-  return new Error('언어 모델에 연결하지 못했어요. 네트워크와 브라우저 설정을 확인한 뒤 다시 시도해 주세요.')
+  return new Error('언어 모델에 연결하지 못했습니다. 네트워크와 브라우저 설정을 확인한 뒤 다시 시도해 주세요.')
 }
 
 type LlmHttpResult = {
@@ -220,7 +220,7 @@ export async function callLLM(req: LLMRequest): Promise<LLMResponse> {
       }
       await abortableDelay(700 * (attempt + 1), signal)
     }
-    throw last instanceof Error ? last : new Error(String(last ?? '언어 모델 요청에 실패했어요.'))
+    throw last instanceof Error ? last : new Error(String(last ?? '언어 모델 요청에 실패했습니다.'))
   }
 
   try {
@@ -290,7 +290,7 @@ export async function callLLM(req: LLMRequest): Promise<LLMResponse> {
       }
     }
     if (!content) throw new Error(data.choices?.[0]?.finish_reason === 'length'
-      ? '모델이 출력 한도에 도달해 답변을 보내지 못했어요. 게이트웨이의 출력 한도를 늘리거나 모델을 바꿔 주세요.'
+      ? '모델이 출력 한도에 도달해 답변을 보내지 못했습니다. 게이트웨이의 출력 한도를 늘리거나 모델을 바꾸십시오.'
       : '모델이 답변을 보내지 않았어요. 다시 시도하거나 모델을 바꿔 주세요.')
     return {
       content,

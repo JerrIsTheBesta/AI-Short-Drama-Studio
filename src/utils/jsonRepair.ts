@@ -132,11 +132,11 @@ export function stripModelWrappers(content: string): string {
 
 export function extractJsonText(content: string): string {
   const s = stripModelWrappers(content)
-  if (!s) throw new Error('언어 모델이 빈 응답을 반환했어요.')
+  if (!s) throw new Error('언어 모델이 빈 응답을 반환했습니다.')
   const start = s.indexOf('{')
   if (start === -1) {
     throw new Error(
-      `언어 모델 응답에서 JSON 객체를 찾지 못했어요.\n응답의 처음 300자: ${content.slice(0, 300)}`
+      `언어 모델 응답에서 JSON 객체를 찾지 못했습니다.\n응답의 처음 300자: ${content.slice(0, 300)}`
     )
   }
   let inString = false
@@ -359,6 +359,6 @@ export function parseJsonRobust(content: string): any {
   if (best) return best
 
   throw new Error(
-    `JSON을 읽지 못했어요. ${firstError ? parseErrorContext(extracted, firstError) : '올바른 JSON으로 복구할 수 없어요.'}\n복구를 시도한 내용의 처음 300자: ${extracted.slice(0, 300)}`
+    `JSON을 읽지 못했습니다. ${firstError ? parseErrorContext(extracted, firstError) : '올바른 JSON으로 복구할 수 없습니다.'}\n복구를 시도한 내용의 처음 300자: ${extracted.slice(0, 300)}`
   )
 }
