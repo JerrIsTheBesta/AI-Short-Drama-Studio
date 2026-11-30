@@ -457,7 +457,7 @@ async function writeStoryPlan(brief: string, revision = false) {
       model: llmModel.value, disableThinking: true, temperature: 0.6, useProviderOutputLimit: true,
       timeoutMs: 300_000, signal: controller.signal,
       messages: [
-        { role: 'system', content: `${importedDirectorPrefix()}${SHORT_DRAMA_WRITING_RULES}\nPlan an outline and an episode directory for the entire short drama. Do not write episode scripts yet. Respect the requested number of episodes, durations, genre and ending. For an unspecified count, suggest eight episodes and explain in the outline that the count can change. Each episode needs a dramatic task, evolving conflict and a hook for the next episode. Preserve causal and character continuity. Use natural, polite conversational Korean for audience-facing prose. Output only valid JSON without code fences: {"outline":"synopsis, cast, relationships, world rules and emotional arc","episodes":[{"title":"Korean episode title","summary":"Korean episode progression and ending"}]}.\n${scriptReferenceBrief(settings.config.scriptReferenceType, request)}` },
+        { role: 'system', content: `${importedDirectorPrefix()}${SHORT_DRAMA_WRITING_RULES}\nPlan an outline and an episode directory for the entire short drama. Do not write episode scripts yet. Respect the requested number of episodes, durations, genre and ending. For an unspecified count, suggest eight episodes and explain in the outline that the count can change. Each episode needs a dramatic task, evolving conflict and a hook for the next episode. Preserve causal and character continuity. Use natural Korean in 해요체 (polite informal) for commentary to the user. Keep each character’s speaking style appropriate to the story. Output only valid JSON without code fences: {"outline":"synopsis, cast, relationships, world rules and emotional arc","episodes":[{"title":"Korean episode title","summary":"Korean episode progression and ending"}]}.\n${scriptReferenceBrief(settings.config.scriptReferenceType, request)}` },
         { role: 'user', content: `${revision && oldPlan ? `Previous outline: ${oldPlan.outline}\nPrevious episode directory: ${JSON.stringify(oldPlan.episodes)}\nRequested revision: ` : 'Writing brief: '}${request}` }
       ]
     })
@@ -627,7 +627,7 @@ async function replyAsWriter(hint: string) {
       messages: [
         {
           role: 'system',
-          content: 'Answer as a screenwriting assistant in brief, natural Korean using the polite conversational register. Discuss characters, plot or progress, or respond to a greeting. Only edit a script when explicitly requested. Never claim to have written into an episode from chat.'
+          content: 'Answer as a screenwriting assistant in brief, natural Korean using 해요체 (polite informal), not 합니다체. Use direct, everyday phrasing and avoid excessive deference. Discuss characters, plot or progress, or respond to a greeting. Only edit a script when explicitly requested. Never claim to have written into an episode from chat.'
         },
         {
           role: 'user',

@@ -103,7 +103,7 @@ const TOOL_NAMES = new Set<string>(Object.keys(studioAgentTools))
 function studioChatModel() {
   const { baseUrl, apiKey, model } = getLlmConfig()
   if (!baseUrl || !apiKey || !model) {
-    throw new Error('설정에서 언어 모델의 주소, 키와 모델 ID를 입력하세요.')
+    throw new Error('설정에서 언어 모델의 주소, 키와 모델 ID를 입력하십시오.')
   }
   const provider = createOpenAICompatible({
     name: 'studio',
@@ -181,7 +181,7 @@ export async function planStudioActions(options: {
     (call) => enabled.has(call.toolName) && !(call as { invalid?: boolean }).invalid
   )
   if (!calls.length) {
-    if (!answer) throw new Error('언어 모델이 답변이나 유효한 도구 호출을 보내지 않았어요. 다시 시도하거나 모델을 바꿔 주세요.')
+    if (!answer) throw new Error('언어 모델이 답변이나 유효한 도구 호출을 보내지 않았습니다. 다시 시도하거나 모델을 바꾸십시오.')
     const parsed = jsonPlan(answer)
     const known = parsed.actions.filter((action) => enabled.has(String(action.tool || '')))
     return {

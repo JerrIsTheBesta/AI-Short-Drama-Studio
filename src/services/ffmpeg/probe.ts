@@ -51,7 +51,7 @@ function probeVideo(url: string): Promise<MediaInfo> {
     v.muted = true
     const timer = window.setTimeout(() => {
       cleanup()
-      reject(new Error('영상 메타데이터를 읽지 못했어요.'))
+      reject(new Error('영상 메타데이터를 읽지 못했습니다.'))
     }, 8000)
     const cleanup = () => {
       window.clearTimeout(timer)
@@ -72,7 +72,7 @@ function probeVideo(url: string): Promise<MediaInfo> {
     }
     v.onerror = () => {
       cleanup()
-      reject(new Error('영상 메타데이터를 읽지 못했어요.'))
+      reject(new Error('영상 메타데이터를 읽지 못했습니다.'))
     }
     v.src = url
   })
@@ -89,7 +89,7 @@ function probeAudio(url: string): Promise<MediaInfo> {
         duration: a.duration
       })
     }
-    a.onerror = () => reject(new Error('오디오 메타데이터를 읽지 못했어요.'))
+    a.onerror = () => reject(new Error('오디오 메타데이터를 읽지 못했습니다.'))
     a.src = url
   })
 }
@@ -221,7 +221,7 @@ export async function extractVideoThumbnail(blob: Blob): Promise<Blob> {
       }
       v.onerror = () => {
         window.clearTimeout(timer)
-        reject(new Error('영상을 불러오지 못했어요.'))
+        reject(new Error('영상을 불러오지 못했습니다.'))
       }
     })
     try {
@@ -289,7 +289,7 @@ export async function extractVideoLastFrame(blob: Blob, options?: { preserveEndi
       }
       v.onerror = () => {
         window.clearTimeout(timer)
-        reject(new Error('영상을 불러오지 못했어요.'))
+        reject(new Error('영상을 불러오지 못했습니다.'))
       }
     })
     try {

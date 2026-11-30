@@ -107,7 +107,7 @@ ${videos}`
 // 연결 설정 도구의 입력과 한국어 답변 규칙.
 const SYSTEM = `${settingsSkillRaw}
 
-Return JSON only: { "say": "User-facing message in polite conversational Korean", "actions": [ ... ] }.
+Write user-facing replies in natural Korean using 해요체 (polite informal), not 합니다체. Use direct, everyday phrasing and avoid excessive deference. Return JSON only: { "say": "User-facing reply", "actions": [ ... ] }.
 Return at most eight actions. If required information is missing, ask in say and return actions=[]. When the documentation provides enough information, produce actions.
 
 Available actions:
@@ -308,7 +308,7 @@ async function runAction(action: Record<string, unknown>): Promise<{ ok: boolean
         kind
       }
     } catch {
-      return { ok: true, detail: `${kind}의 workflowTemplate을 저장했습니다. 분석하려면 설정의 ‘도우미로 워크플로 분석’을 누르세요.`, kind }
+      return { ok: true, detail: `${kind}의 workflowTemplate을 저장했어요. 분석하려면 설정의 ‘도우미로 워크플로 분석’을 누르세요.`, kind }
     }
   }
 
@@ -395,7 +395,7 @@ async function runAction(action: Record<string, unknown>): Promise<{ ok: boolean
         adapter: resolvedAdapter,
         options: normalizeModelNodeOptions(action.options)
       })
-      return { ok: true, detail: `영상 연결 ‘${name}’을 저장했습니다.(${id})`, kind }
+      return { ok: true, detail: `영상 연결 ‘${name}’을 저장했어요.(${id})`, kind }
     }
     if (!model && adapter?.type !== 'comfyui-prompt') return { ok: false, detail: `${name}의 모델 이름이 없습니다.`, kind }
     const seed = {
@@ -418,7 +418,7 @@ async function runAction(action: Record<string, unknown>): Promise<{ ok: boolean
     else if (kind === 'tts') {
       settings.addTts({ ...seed, voice: String(action.voice || 'longanhuan_v3.6') })
     }
-    return { ok: true, detail: `${labelOf(kind)} 연결 ‘${name}’을 저장했습니다.`, kind }
+    return { ok: true, detail: `${labelOf(kind)} 연결 ‘${name}’을 저장했어요.`, kind }
   }
 
   if (tool === 'update_profile') {
@@ -450,7 +450,7 @@ async function runAction(action: Record<string, unknown>): Promise<{ ok: boolean
       if (!cur) return { ok: false, detail: '이 영상 연결을 찾을 수 없습니다.', kind }
       settings.selectVideo(id)
       settings.patchVideo(patch)
-      return { ok: true, detail: `영상 연결 ‘${cur.name}’을 갱신했습니다.`, kind }
+      return { ok: true, detail: `영상 연결 ‘${cur.name}’을 갱신했어요.`, kind }
     }
     const list =
       kind === 'llm'
@@ -475,7 +475,7 @@ async function runAction(action: Record<string, unknown>): Promise<{ ok: boolean
       settings.selectTts(id)
       settings.patchTts(patch)
     }
-    return { ok: true, detail: `${labelOf(kind)} 연결 ‘${cur.name}’을 갱신했습니다.`, kind }
+    return { ok: true, detail: `${labelOf(kind)} 연결 ‘${cur.name}’을 갱신했어요.`, kind }
   }
 
   if (tool === 'select_profile') {
@@ -495,7 +495,7 @@ async function runAction(action: Record<string, unknown>): Promise<{ ok: boolean
       if (model) settings.selectTtsModel(id, model)
       else settings.selectTts(id)
     } else if (kind === 'video') settings.selectVideo(id)
-    return { ok: true, detail: `이 ${labelOf(kind)} 연결로 전환했습니다.`, kind }
+    return { ok: true, detail: `이 ${labelOf(kind)} 연결로 전환했어요.`, kind }
   }
 
   if (tool === 'add_model') {
@@ -510,7 +510,7 @@ async function runAction(action: Record<string, unknown>): Promise<{ ok: boolean
       else if (kind === 'tts') settings.selectTts(id)
     }
     settings.addModel(kind, model)
-    return { ok: true, detail: `모델 ${model}을 추가했습니다.`, kind }
+    return { ok: true, detail: `모델 ${model}을 추가했어요.`, kind }
   }
 
   return { ok: false, detail: `알 수 없는 도구 ${tool}` }
@@ -693,7 +693,7 @@ function parseAgentJson(text: string): { say: string; actions: Record<string, un
   try {
     const obj = parseJsonRobust(text)
     return {
-      say: String(obj.say || obj.reply || '확인했습니다.'),
+      say: String(obj.say || obj.reply || '확인했어요.'),
       actions: Array.isArray(obj.actions) ? obj.actions : []
     }
   } catch {
@@ -703,7 +703,7 @@ function parseAgentJson(text: string): { say: string; actions: Record<string, un
     try {
       const obj = JSON.parse(text.slice(start, end + 1))
       return {
-        say: String(obj.say || '확인했습니다.'),
+        say: String(obj.say || '확인했어요.'),
         actions: Array.isArray(obj.actions) ? obj.actions : []
       }
     } catch {
@@ -729,7 +729,7 @@ export async function runSetupAgentTurn(
 ): Promise<SetupTurnResult> {
   if (!llmSetupReady()) {
     return {
-      reply: '왼쪽의 ‘언어 모델’에서 API 주소와 API 키를 먼저 입력하세요. 설정을 마치면 비전, 이미지 생성, 더빙, 영상 연결을 추가할 수 있습니다.',
+      reply: '왼쪽의 ‘언어 모델’에서 API 주소와 API 키를 먼저 입력하세요. 설정을 마치면 비전, 이미지 생성, 더빙, 영상 연결을 추가할 수 있어요.',
       chips: [{ label: '언어 모델 설정 열기', text: '__open_llm__' }]
     }
   }
@@ -804,7 +804,7 @@ export async function runSetupAgentTurn(
     if (fallback.length) {
       parsed.actions = fallback
       if (/无法|不能|不支持|拒绝|配不了|할 수 없|지원하지 않|연결하지 못/.test(parsed.say)) {
-        parsed.say = '제공한 문서에 맞춰 사용자 지정 연결을 작성했습니다. API 키는 이 기기에만 저장합니다.'
+        parsed.say = '제공한 문서에 맞춰 사용자 지정 연결을 작성했어요. API 키는 이 기기에만 저장해요.'
       }
     }
   }
@@ -821,7 +821,7 @@ export async function runSetupAgentTurn(
         kind: 'image',
         workflowTemplate: comfyTpl
       })
-      parsed.say = parsed.say || '붙여 넣은 Comfy API 워크플로를 현재 이미지 생성 및 영상 연결에 저장했습니다.'
+      parsed.say = parsed.say || '붙여 넣은 Comfy API 워크플로를 현재 이미지 생성 및 영상 연결에 저장했어요.'
     }
     for (const raw of parsed.actions) {
       if (!raw || typeof raw !== 'object') continue
@@ -846,7 +846,7 @@ export async function runSetupAgentTurn(
         adapter: { type: 'comfyui-prompt', workflowTemplate: comfyTpl }
       })
       if (!parsed.say || /无法|不能|拒绝|할 수 없|연결하지 못/.test(parsed.say)) {
-        parsed.say = '제공한 ComfyUI 워크플로를 adapter.workflowTemplate에 저장했습니다. 로컬 ComfyUI에 해당 모델이 로드됐는지 확인한 뒤 영상을 생성하세요.'
+        parsed.say = '제공한 ComfyUI 워크플로를 adapter.workflowTemplate에 저장했어요. 로컬 ComfyUI에 해당 모델이 로드됐는지 확인한 뒤 영상을 생성하세요.'
       }
     }
   }

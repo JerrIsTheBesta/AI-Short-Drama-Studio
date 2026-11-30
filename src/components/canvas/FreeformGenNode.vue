@@ -640,7 +640,7 @@ async function removeSelf() {
           alt=""
           @load="onFrameLoad"
         />
-        <div v-else class="ready">{{ $t('common.videoGenerated') }}</div>
+        <div v-else class="ready">{{ $t($i18n.locale === 'ko' ? 'common.videoGeneratedHint' : 'common.videoGenerated') }}</div>
         <button
           class="play-btn nodrag"
           type="button"

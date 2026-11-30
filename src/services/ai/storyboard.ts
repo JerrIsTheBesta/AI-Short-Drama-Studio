@@ -598,7 +598,7 @@ async function ensureNarrativeContinuity(
   }
   const remaining = await auditStoryboardNarrative(current, input, model)
   if (remaining.length) {
-    throw new Error(`샷을 두 차례 자동으로 부분 수정했지만 이야기 연속성 검수를 통과하지 못했어요. ${remaining.join(uiPunctuation.semicolon)}`)
+    throw new Error(`샷을 두 차례 자동으로 부분 수정했지만 이야기 연속성 검수를 통과하지 못했습니다. ${remaining.join(uiPunctuation.semicolon)}`)
   }
   return current
 }
@@ -983,7 +983,7 @@ ${SYSTEM_CUE_RULES}
 When the source contains dialogue, let most shots carry it. Keep necessary silent transitions near two to four seconds. Avoid consecutive nearly ten-second silent shots. Combine nearby reactions and movement into a dialogue shot when appropriate. Add shots rather than dropping source lines. Preserve genuinely silent source passages. Every shot needs new action, information or emotion.
 Use visualPrompt for a representative still. Write videoPrompt as two to five timed, executable English beats from zero to the end. Include the active speaker, listeners' position and response, expression, camera motion and meaningful environment reactions such as cloth, rain or light. Avoid repeating the still or dividing time evenly by default.
 ${DIRECTOR_TIMELINE_SPEC}
-Write titles, purpose, labels and sound notes in polite conversational Korean, with English visual and video prompts. Keep every actor's eyeline inside the scene.
+Write titles, purpose, labels and sound notes in natural Korean using 해요체 (polite informal), with English visual and video prompts. Keep every actor's eyeline inside the scene.
 ${input.allowedShotDurations?.length ? storyboardDurationInstruction(input.allowedShotDurations) : ''}
 Return JSON: {"shots":[{"title":"short Korean title","purpose":"dramatic function","shotSize":"framing","visualPrompt":"still-frame prompt","videoPrompt":"timed English motion prompt","duration":6,"audioDescription":"synchronized physical sound","voiceover":"speaker: exact source line, or empty","audioMode":"h3-dialogue|h3-voiceover|none","cameraMovement":"push|pull|pan|tilt|static|orbit","subjectNames":["source name"],"sceneName":"established location"}]}. Aim for 1–${limit} shots; exceed that estimate if needed to fit all original dialogue or narration. If plain text is necessary, use Shot N, Image, Action, Duration, Sound and Dialogue. ${retry ? 'The previous reply could not be parsed. Return the shots directly.' : ''}`
         },
@@ -1662,7 +1662,7 @@ ${extractPlayForSceneStage(play)}`
       }
       let rows = extractSceneRows(scenePart.raw)
       if (!rows.length && playScenes.length) rows = playScenes
-      if (!rows.length) throw new Error('장면을 추출하지 못했어요. 대본에 ‘환경과 장면’이나 ‘실내｜장소’가 없고 모델 응답에도 장소가 없어요. 캐릭터 노드는 저장했어요.')
+      if (!rows.length) throw new Error('장면을 추출하지 못했습니다. 대본에 ‘환경과 장면’이나 ‘실내｜장소’가 없고 모델 응답에도 장소가 없습니다. 캐릭터 노드는 저장했습니다.')
       const normalized = normalizeStoryboard(
         { ...scenePart.raw, subjects: subjectPart.raw.subjects || [], scenes: rows, shots: [] },
         { style: input.style, topic: input.topic, content: input.content, keywords: input.keywords, allowedShotDurations: input.allowedShotDurations, maxShotDuration: input.maxShotDuration }
@@ -1840,7 +1840,7 @@ ${extractPlayForSceneStage(play)}`
       )
     }
     if (!rawShots.length) {
-      throw new Error(`모든 스토리보드 작업 묶음이 실패했습니다. 캐릭터와 장면은 저장됐습니다. 스토리보드 추출을 다시 시도하세요.${failed[0]?.error ? `첫 번째 오류 ${failed[0].error}` : ''}`)
+      throw new Error(`모든 스토리보드 작업 묶음이 실패했습니다. 캐릭터와 장면은 저장됐습니다. 스토리보드 추출을 다시 시도하십시오.${failed[0]?.error ? `첫 번째 오류 ${failed[0].error}` : ''}`)
     }
     if (!subjectRows.length) {
       const names = new Set<string>()

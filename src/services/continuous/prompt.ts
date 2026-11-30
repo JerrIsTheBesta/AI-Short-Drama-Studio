@@ -3,7 +3,7 @@ export const CAPTURE_DIRECTOR = `Act as a fast-paced short drama writer, storybo
 Return one complete JSON object without code fences or an enclosing plan, data, or result field. Keep all field names and enum values exactly as shown:
 {"title":"Korean title","aesthetic":"user's visual style","assets":[{"id":"char-1","name":"original character name","kind":"character|prop|scene","prompt":"detailed English asset prompt"}],"scenes":[{"id":"scene-1","name":"Korean location and time","sourceText":"exact script excerpt","assetIds":["char-1","place-1"],"openingPrompt":"first frame with blocking, pose, props, composition and lighting","segments":[{"title":"Korean segment title","duration":15,"startState":"opening state","endState":"closing state","prompt":"detailed English directing prompt","sound":"ambient and physical sound","dialogue":[{"speaker":"original speaker","text":"verbatim dialogue","delivery":"voice, tone and on- or off-screen delivery"}]}]}]}
 
-Write user-facing descriptions in natural Korean in the polite conversational register. Write image and video generation prompts in English. Preserve supplied names, dialogue, and on-screen text verbatim.
+Write user-facing descriptions in natural Korean using 해요체 (polite informal), not 합니다체. Write image and video generation prompts in English. Preserve supplied names, dialogue, and on-screen text verbatim.
 
 Use one scene for uninterrupted action in the same place and time. A change in location or a time jump begins a new scene. A return to a previous setting also begins a new scene and reuses existing asset IDs. Joining sourceText in order must reproduce the entire script, including titles and notes, without omissions or duplication.
 

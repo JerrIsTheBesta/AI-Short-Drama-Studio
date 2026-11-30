@@ -59,7 +59,7 @@ export async function runAgentLoop(rawActions: unknown[], options: AgentLoopOpti
   const estimate = estimateToolActions(actions)
   const budget = getAgentState().callBudget
   if (budget > 0 && estimate.calls > budget) {
-    throw new Error(`생성 호출이 ${estimate.calls}회 필요할 것으로 예상돼 이번 작업 예산 ${budget}회를 초과합니다. 범위를 줄이거나 예산을 늘리세요.`)
+    throw new Error(`생성 호출이 ${estimate.calls}회 필요할 것으로 예상돼 이번 작업 예산 ${budget}회를 초과합니다. 범위를 줄이거나 예산을 늘리십시오.`)
   }
   const graph = buildTaskGraph(actions)
   const task = await beginAgentTask(options.request, estimate)
@@ -117,7 +117,7 @@ export async function runAgentLoop(rawActions: unknown[], options: AgentLoopOpti
         actions = nextActions
         continue
       }
-      if (options.signal?.aborted) throw new AgentToolError('작업을 취소했어요.', 'agent', 'cancelled')
+      if (options.signal?.aborted) throw new AgentToolError('작업을 취소했습니다.', 'agent', 'cancelled')
       const action = actions.shift()!
       const stepKey = stepKeyOf(action)
       const stepLabel = `${action.regenerate ? '다시 ' : ''}${TOOL_LABEL[action.tool] || action.tool}`
@@ -147,7 +147,7 @@ export async function runAgentLoop(rawActions: unknown[], options: AgentLoopOpti
         dependencyAttempts.set(stepKey, count)
         if (count > 3 || !preflight.actions?.length) {
           const toolError = new AgentToolError(
-            `${preflight.detail || stepLabel}의 선행 작업을 다시 실행했지만 필요한 조건을 충족하지 못했어요.`,
+            `${preflight.detail || stepLabel}의 선행 작업을 다시 실행했지만 필요한 조건을 충족하지 못했습니다.`,
             action.tool,
             'postcondition_failed',
             false
@@ -192,7 +192,7 @@ export async function runAgentLoop(rawActions: unknown[], options: AgentLoopOpti
         const verificationIssue = verifyRegisteredTool(action)
         if (verificationIssue) {
           throw new AgentToolError(
-            `도구 실행은 완료됐지만 결과가 검수를 통과하지 못했어요. ${verificationIssue}`,
+            `도구 실행은 완료됐지만 결과가 검수를 통과하지 못했습니다. ${verificationIssue}`,
             action.tool,
             'postcondition_failed',
             true

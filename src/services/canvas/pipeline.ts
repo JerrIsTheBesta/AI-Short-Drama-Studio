@@ -190,24 +190,24 @@ export function clarifyMessage(p: Project | null | undefined): string {
     return lines.join('\n')
   }
   if (!p.script?.playReady) {
-    return '초안이 있습니다. ‘대본 작성’이나 ‘계속’이라고 하면 전체 대본부터 작성합니다. 노드 추출은 그다음 단계입니다.'
+    return '초안이 있어요. ‘대본 작성’이나 ‘계속’이라고 하면 전체 대본부터 작성해요. 노드 추출은 그다음 단계예요.'
   }
   if (!p.shots.length) {
-    return `왼쪽에 전체 대본이 있습니다. ‘계속’이라고 하면 ‘${extractStageLabel(p)}’을 실행한 뒤 결과를 보여 드립니다.`
+    return `왼쪽에 전체 대본이 있어요. ‘계속’이라고 하면 다음 단계(‘${extractStageLabel(p)}’)를 실행하고 결과를 확인할 수 있어요.`
   }
   if (needsPlayReview(p)) {
-    return '캔버스에 스토리보드 노드를 배치했습니다. 검토한 뒤 ‘검수 통과’나 ‘계속’이라고 하면 캐릭터 설정과 장면 이미지를 생성합니다.'
+    return '캔버스에 스토리보드 노드를 배치했어요. 검토한 뒤 ‘검수 통과’나 ‘계속’이라고 하면 캐릭터 설정과 장면 이미지를 생성해요.'
   }
   const n = nextPipelineStep(p)
   if (n) {
-    return `다음 단계는 ‘${n.label}’입니다. ‘계속’이라고 하면 이 단계를 진행합니다. ‘전체 워크플로’라고 하면 모두 실행합니다.`
+    return `다음 단계는 ‘${n.label}’이에요. ‘계속’이라고 하면 이 단계를 진행해요. ‘전체 워크플로’라고 하면 모두 실행해요.`
   }
-  return '캐릭터 설정, 장면, 영상이 모두 갖춰졌습니다. ‘영상 합성’을 눌러 결과를 만들 수 있습니다.'
+  return '캐릭터 설정, 장면, 영상이 모두 갖춰졌어요. ‘영상 합성’을 눌러 결과를 만들 수 있어요.'
 }
 
 export function continueQuestion(next: PipelineStep | null, justDid: string) {
-  if (!next) return `${justDid}워크플로의 산출물이 모두 있습니다. 특정 샷을 바꾸려면 노드를 선택해 다시 생성하세요.`
-  return `${justDid}‘${next.label}’을 진행할까요? ‘계속’은 다음 한 단계, ‘전체 워크플로’는 남은 모든 단계를 실행합니다.`
+  if (!next) return `${justDid}워크플로의 산출물이 모두 있어요. 특정 샷을 바꾸려면 노드를 선택해 다시 생성하세요.`
+  return `${justDid}‘${next.label}’을 진행할까요? ‘계속’은 다음 한 단계, ‘전체 워크플로’는 남은 모든 단계를 실행해요.`
 }
 
 export const TOOL_LABEL: Record<string, string> = {

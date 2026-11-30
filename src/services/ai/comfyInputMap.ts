@@ -138,7 +138,7 @@ Rules:
 6. If a role cannot be located, omit it. Do not invent nodes or fields.
 7. When there are multiple candidates for a role, choose the one actually used in the generation graph.
 
-Write summaries and user-facing notes in natural, polite conversational Korean. Return JSON only:
+Write summaries and user-facing notes in natural Korean using 해요체 (polite informal), not 합니다체. Return JSON only:
 {"kind":"text-to-image|image-to-image|text-to-video|image-to-video|audio-sync|unknown","summary":"One sentence explaining the workflow","bindings":[{"role":"prompt","nodeId":"6","field":"text","mediaMode":"upload","note":"Explanation"}],"notes":"User guidance, such as required models or reference images"}`
 
 function toBinding(raw: any): ComfyInputBinding | null {

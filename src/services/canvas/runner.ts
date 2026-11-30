@@ -444,7 +444,7 @@ export async function generateScenePropSheet(
   const assets = useAssetsStore()
   if (!project.current) throw new Error('열려 있는 프로젝트가 없습니다.')
   const latest = (project.current.scenes ?? []).find((s) => s.id === scn.id) || scn
-  if (!sceneHasKeyProps(latest)) throw new Error('현재 장면에 주요 소품이 없습니다. 화면에서 잘 보이거나 이야기를 움직이는 소품을 1–4개 입력하세요.')
+  if (!sceneHasKeyProps(latest)) throw new Error('현재 장면에 주요 소품이 없습니다. 화면에서 잘 보이거나 이야기를 움직이는 소품을 1–4개 입력하십시오.')
   const look = lookFromScript(project.current.script)
   const style = look.style
   const prompt = scenePropSendPrompt(latest, project.current)
@@ -986,7 +986,7 @@ async function regenerateDigitalHumanShot(
   const videoSize = aspectToSize(aspectRatio)
   const referenceId = flow.imageAssetId
   if (!referenceId) {
-    throw new Error('디지털 휴먼의 캐릭터 참조 이미지가 없어 임의의 인물을 생성하지 않았습니다. 캐릭터 이미지를 다시 업로드한 뒤 생성하세요.')
+    throw new Error('디지털 휴먼의 캐릭터 참조 이미지가 없어 임의의 인물을 생성하지 않았습니다. 캐릭터 이미지를 다시 업로드한 뒤 생성하십시오.')
   }
   const referenceBlob = await assets.getBlob(referenceId)
   if (!referenceBlob) {
@@ -1254,7 +1254,7 @@ export async function grabVideoLastFrameNode(
     node.type === 'final' || node.type === 'export'
       ? p.finalVideoAssetId
       : node.data.outputAssetId || shot?.videoAssetId
-  if (!videoId) throw new Error('이 노드에 영상이 없습니다. 영상을 먼저 생성한 뒤 끝 프레임을 추출하세요.')
+  if (!videoId) throw new Error('이 노드에 영상이 없습니다. 영상을 먼저 생성한 뒤 끝 프레임을 추출하십시오.')
   const blob = await assets.getBlob(videoId)
   if (!blob) throw new Error('영상을 읽지 못했습니다.')
   onProgress?.('마지막 프레임을 추출하는 중…')
@@ -1516,7 +1516,7 @@ export async function generateShotVideo(shot: Shot, onProgress?: (msg: string) =
     return asset
   }
   if (!(shot.compiledVideoPrompt || '').trim()) {
-    throw new Error('이미지→영상 프롬프트가 비어 있습니다. 직접 작성하거나 ‘프롬프트 최적화’ 또는 ‘스토리보드 기준으로 다시 작성’을 누르세요.')
+    throw new Error('이미지→영상 프롬프트가 비어 있습니다. 직접 작성하거나 ‘프롬프트 최적화’ 또는 ‘스토리보드 기준으로 다시 작성’을 누르십시오.')
   }
   const aspectRatio = shotNodeAspect(project.current, shot.id, 'shotVideo')
   const videoSize = aspectToSize(aspectRatio)
@@ -1566,7 +1566,7 @@ export async function generateShotVideo(shot: Shot, onProgress?: (msg: string) =
       // 프레임 누락으로 전체 프로젝트의 영상 생성이 막히지 않게 한다.
       if (perShotFl2va) {
         throw new Error(
-          '이 샷에 시작·끝 프레임 모드를 직접 켰지만 시작 프레임이 없습니다. 노드에서 시작 프레임을 선택하거나 생성 모드를 ‘참조 이미지’로 바꾸세요.'
+          '이 샷에 시작·끝 프레임 모드를 직접 켰지만 시작 프레임이 없습니다. 노드에서 시작 프레임을 선택하거나 생성 모드를 ‘참조 이미지’로 바꾸십시오.'
         )
       }
       onProgress?.(
@@ -1587,7 +1587,7 @@ export async function generateShotVideo(shot: Shot, onProgress?: (msg: string) =
     }
     if (!lastBlob) {
       if (perShotFl2va && videoProfileById(shot.videoProfileId)?.options?.lastFrameRequired === true) {
-        throw new Error('이 샷의 영상 모델에는 끝 프레임이 필요합니다. 노드에서 끝 프레임을 선택하거나 생성 모드를 ‘참조 이미지’로 바꾸세요.')
+        throw new Error('이 샷의 영상 모델에는 끝 프레임이 필요합니다. 노드에서 끝 프레임을 선택하거나 생성 모드를 ‘참조 이미지’로 바꾸십시오.')
       }
       if (firstBlob) onProgress?.('끝 프레임이 없어 시작 프레임으로 일반 방식의 영상을 생성합니다.')
     }
@@ -1899,11 +1899,11 @@ async function compileH3NodePrompt(input: {
     })
   ).trim()
   const visible = stripReasoningLeak(compiled)
-  if (!visible) throw new Error('모델이 추론 과정만 보내고 프롬프트를 보내지 않았어요.')
+  if (!visible) throw new Error('모델이 추론 과정만 보내고 프롬프트를 보내지 않았습니다.')
   const body = visible.match(/integrated_multimodal_description:\s*([\s\S]*?)(?=\n\s*overall_soundscape:|$)/i)?.[1] || ''
   const issue = h3DirectorBodyIssue(body, input.duration)
   if (issue || !preservesScreenText(withVideoReferenceBlock(input.source, []), body)) {
-    throw new Error(`H3 시작·끝 프레임 프롬프트를 최적화하지 못했어요. ${issue || '화면 문구가 빠졌거나 순서가 바뀌었어요.'} 기존 프롬프트를 보관했어요.`)
+    throw new Error(`H3 시작·끝 프레임 프롬프트를 최적화하지 못했습니다. ${issue || '화면 문구가 빠졌거나 순서가 바뀌었습니다.'} 기존 프롬프트를 보관했습니다.`)
   }
   return visible
 }
@@ -1946,10 +1946,10 @@ Duration: ${input.duration}s. Aspect ratio: ${input.aspectRatio || 'use the node
   )
     issue = resp.finishReason === 'length' ? '응답이 중간에 끊겼어요.' :
       directorTimelineIssue(text, input.duration) ||
-      (!preservesScreenText(withVideoReferenceBlock(input.source, []), text) ? '화면 문구가 빠졌거나 순서가 바뀌었어요.' : '')
+      (!preservesScreenText(withVideoReferenceBlock(input.source, []), text) ? '화면 문구가 빠졌거나 순서가 바뀌었습니다.' : '')
     if (!issue) return text
   }
-  throw new Error(`연출 프롬프트를 만들지 못했어요. ${issue} 기존 프롬프트를 보관했어요.`)
+  throw new Error(`연출 프롬프트를 만들지 못했습니다. ${issue} 기존 프롬프트를 보관했습니다.`)
 }
 
 /** 노드에 저장된 프롬프트를 모델로 보내고 본문을 반환한다. */
@@ -1963,7 +1963,7 @@ export async function optimizeShotVideoPrompt(shot: Shot, signal?: AbortSignal, 
   const box = (shot.compiledVideoPrompt || '').trim()
   const performance = (shot.videoPrompt || '').trim()
   const source = rewrittenPerformance || box || performance
-  if (!source) throw new Error('먼저 프롬프트를 작성하세요.')
+  if (!source) throw new Error('먼저 프롬프트를 작성하십시오.')
   const videoModel = canvasVideoModelForShot(shot)
   const profile = videoProfileById(canvasVideoNodeForShot(shot)?.data.videoProfileId || shot.videoProfileId)
   let compiled: string
@@ -2009,10 +2009,10 @@ export async function optimizeShotVideoPrompt(shot: Shot, signal?: AbortSignal, 
   const currentShot = refreshShot(shot.id)
   const currentProfile = videoProfileById(canvasVideoNodeForShot(currentShot)?.data.videoProfileId || currentShot.videoProfileId)
   if (currentProfile?.id !== profile?.id || currentProfile?.workflowId !== profile?.workflowId || canvasVideoModelForShot(currentShot) !== videoModel) {
-    throw new Error('최적화 중 영상 모델이 바뀌었어요. 다시 최적화하세요.')
+    throw new Error('최적화 중 영상 모델이 바뀌었습니다. 다시 최적화하십시오.')
   }
   if ((currentShot.compiledVideoPrompt || '').trim() !== box || (currentShot.videoPrompt || '').trim() !== performance || JSON.stringify(packVideoRefEntries(collectShotVideoEntries(currentShot, project.current!))) !== JSON.stringify(packed)) {
-    throw new Error('최적화 중 프롬프트나 참조 이미지가 바뀌었어요. 다시 최적화하세요.')
+    throw new Error('최적화 중 프롬프트나 참조 이미지가 바뀌었습니다. 다시 최적화하십시오.')
   }
   compiled = withVideoReferenceBlock(compiled, packed)
   if (rewrittenPerformance) project.updateShot(shot.id, { videoPrompt: rewrittenPerformance })
@@ -2059,7 +2059,7 @@ export async function generateShotAudio(shot: Shot, onProgress?: (msg: string) =
     if (!voiceId) {
       onProgress?.(`‘${speaker.name}’의 음색을 복제하는 중…`)
       const sampleBlob = await assets.getBlob(speaker.voiceRefAssetId!)
-      if (!sampleBlob) throw new Error(`‘${speaker.name}’의 참조 오디오를 읽지 못했습니다. 캐릭터 카드에서 다시 업로드하세요.`)
+      if (!sampleBlob) throw new Error(`‘${speaker.name}’의 참조 오디오를 읽지 못했습니다. 캐릭터 카드에서 다시 업로드하십시오.`)
       const cloned = await cloneVoiceFromSample(
         sampleBlob,
         `subj${speaker.id.replace(/[^a-z0-9]/gi, '').slice(-10) || 'voice'}`,
@@ -2115,7 +2115,7 @@ export async function generateFreeformAudio(
   const assets = useAssetsStore()
   const p = project.current
   const node = p?.canvas?.nodes.find((n) => n.id === nodeId)
-  if (!p || !node || node.type !== 'audioGen') throw new Error('오디오 노드를 찾을 수 없어요.')
+  if (!p || !node || node.type !== 'audioGen') throw new Error('오디오 노드를 찾을 수 없습니다.')
   const tts = getTtsConfig()
   const nativeTts = tts.openAi || tts.elevenLabs
   const prompt = node.data.prompt || ''
@@ -2126,14 +2126,14 @@ export async function generateFreeformAudio(
   let blob: Blob
   if (wantsClone) {
     if (!node.data.referenceAudioAssetId && !node.data.clonedVoiceId) {
-      throw new Error('이 모델에 사용할 목소리 샘플을 먼저 업로드하세요.')
+      throw new Error('이 모델에 사용할 목소리 샘플을 먼저 업로드하십시오.')
     }
     let voiceId = node.data.clonedVoiceId
     let voiceModel = node.data.clonedVoiceModel || 'qwen3-tts-vc-2026-01-22'
     if (!voiceId) {
       onProgress?.('참조 음색을 복제하는 중…')
       const sample = await assets.getBlob(node.data.referenceAudioAssetId!)
-      if (!sample) throw new Error('참조 오디오를 읽지 못했어요. 다시 업로드하세요.')
+      if (!sample) throw new Error('참조 오디오를 읽지 못했습니다. 다시 업로드하십시오.')
       const cloned = await cloneVoiceFromSample(
         sample,
         `node${nodeId.replace(/[^a-z0-9]/gi, '').slice(-10) || 'voice'}`,
@@ -2203,7 +2203,7 @@ export async function runGeneratePlay(
   const continueMode = opts?.mode === 'continue'
   const brief = opts?.brief?.trim()
   if (continueMode && !isPlayReady(project.current?.script)) {
-    throw new Error('전체 대본을 먼저 작성한 뒤 이어 쓰세요.')
+    throw new Error('전체 대본을 먼저 작성한 뒤 이어 쓰십시오.')
   }
   // brief는 이번 요청의 입력이다. 생성이 성공하기 전에는 기존 대본을 새 요청으로 덮어쓰지 않는다.
   const requestTopic =
@@ -2224,7 +2224,7 @@ export async function runGeneratePlay(
     return rerunVideoRemake(onProgress, signal)
   }
   const assets = useAssetsStore()
-  if (!project.current?.script) throw new Error('먼저 원고를 입력하세요.')
+  if (!project.current?.script) throw new Error('먼저 원고를 입력하십시오.')
   const productImages: string[] = []
   for (const id of (project.current.script.referenceAssetIds ?? []).slice(0, 5)) {
     const blob = await assets.getBlob(id)
@@ -2451,21 +2451,21 @@ export async function runExtractStoryboard(
   ensureNotCancelled(signal)
   const project = useProjectStore()
   const assets = useAssetsStore()
-  if (!project.current?.script) throw new Error('먼저 원고를 입력하세요.')
+  if (!project.current?.script) throw new Error('먼저 원고를 입력하십시오.')
   if (!isPlayReady(project.current.script) && !project.current.script.content?.trim()) {
-    throw new Error('전체 대본을 작성한 뒤 노드를 추출하세요.')
+    throw new Error('전체 대본을 작성한 뒤 노드를 추출하십시오.')
   }
   const existingSubjects = project.current.subjects ?? []
   const existingScenes = project.current.scenes ?? []
   const extractStartAt = stage || nextExtractStage(project.current)
   if (!extractStartAt) {
-    throw new Error('캐릭터, 장면, 스토리보드를 모두 추출했습니다. 특정 그룹을 바꾸려면 해당 그룹에서 ‘다시 추출’을 선택하세요.')
+    throw new Error('캐릭터, 장면, 스토리보드를 모두 추출했습니다. 특정 그룹을 바꾸려면 해당 그룹에서 ‘다시 추출’을 선택하십시오.')
   }
   if (extractStartAt === 'shots' && !existingSubjects.length) {
-    throw new Error('캐릭터를 먼저 추출한 뒤 스토리보드를 만드세요.')
+    throw new Error('캐릭터를 먼저 추출한 뒤 스토리보드를 만드십시오.')
   }
   if (extractStartAt === 'shots' && !existingScenes.length) {
-    throw new Error('장면의 기준 정보를 먼저 추출한 뒤 스토리보드를 만드세요.')
+    throw new Error('장면의 기준 정보를 먼저 추출한 뒤 스토리보드를 만드십시오.')
   }
   const productImages: string[] = []
   for (const id of (project.current.script.referenceAssetIds ?? []).slice(0, 5)) {
@@ -2817,7 +2817,7 @@ export async function runVideoRemake(
   const project = useProjectStore()
   const assets = useAssetsStore()
   if (!project.current) throw new Error('열려 있는 프로젝트가 없습니다.')
-  if (!input.videoFile) throw new Error('재현할 참조 영상을 업로드하세요.')
+  if (!input.videoFile) throw new Error('재현할 참조 영상을 업로드하십시오.')
 
   project.current.pipelineMode = 'remake'
   const topic = project.current.script?.topic?.trim() || translate('canvasRunner.remake')
@@ -2846,7 +2846,7 @@ export async function runVideoRemake(
   }
 
   if (!productIds.length) throw new Error('영상 재현에는 제품 이미지가 한 장 이상 필요합니다.')
-  if (!project.current.script) throw new Error('먼저 프로젝트 주제를 입력하세요.')
+  if (!project.current.script) throw new Error('먼저 프로젝트 주제를 입력하십시오.')
 
   project.setScript({
     ...project.current.script,
@@ -2911,12 +2911,12 @@ export async function rerunVideoRemake(
   const project = useProjectStore()
   const assets = useAssetsStore()
   if (!project.current?.sourceVideoAssetId) {
-    throw new Error('참조 영상이 없습니다. 영상 재현 프로젝트를 다시 만드세요.')
+    throw new Error('참조 영상이 없습니다. 영상 재현 프로젝트를 다시 만드십시오.')
   }
   const videoBlob = await assets.getBlob(project.current.sourceVideoAssetId)
   if (!videoBlob) throw new Error('참조 영상을 읽지 못했습니다.')
   const productIds = [...(project.current.script?.referenceAssetIds ?? [])]
-  if (!productIds.length) throw new Error('제품 이미지를 업로드한 뒤 분석하세요.')
+  if (!productIds.length) throw new Error('제품 이미지를 업로드한 뒤 분석하십시오.')
   return runVideoRemake({
     videoFile: videoBlob,
     productIds,
@@ -2939,7 +2939,7 @@ export async function generateFreeformImage(
   const node = p.canvas?.nodes.find((n) => n.id === nodeId)
   if (!node) throw new Error('노드를 찾을 수 없습니다.')
   const prompt = node.data.prompt ?? ''
-  if (!prompt.trim()) throw new Error('먼저 프롬프트를 작성하세요.')
+  if (!prompt.trim()) throw new Error('먼저 프롬프트를 작성하십시오.')
   onProgress?.('참조 이미지를 준비하는 중…')
   const library = useLibraryStore()
   const blobs: Blob[] = []
@@ -3028,7 +3028,7 @@ export async function generateFreeformVideo(
     }
     return asset
   }
-  if (!prompt.trim()) throw new Error('먼저 프롬프트를 작성하세요.')
+  if (!prompt.trim()) throw new Error('먼저 프롬프트를 작성하십시오.')
   const ids = resolvedCanvasReferenceAssetIds(p, node)
   const videoModel = normalizeVideoGenModel(node.data.videoModel)
   const useFl2va = isH3VideoFamily(videoModel) && normalizeH3GenMode(node.data.h3GenMode) === 'fl2va'
@@ -3036,10 +3036,10 @@ export async function generateFreeformVideo(
   const firstId = node.data.firstFrameAssetId || ids[0]
   const lastId = node.data.lastFrameAssetId || ids[1]
   if (useFl2va) {
-    if (!firstId) throw new Error('먼저 시작 프레임을 선택하세요.')
-    if (!lastId && requireLast) throw new Error('먼저 끝 프레임을 선택하세요.')
+    if (!firstId) throw new Error('먼저 시작 프레임을 선택하십시오.')
+    if (!lastId && requireLast) throw new Error('먼저 끝 프레임을 선택하십시오.')
   } else if (!ids.length) {
-    throw new Error('먼저 참조 이미지를 한 장 이상 선택하세요.')
+    throw new Error('먼저 참조 이미지를 한 장 이상 선택하십시오.')
   }
   onProgress?.(useFl2va && lastId ? '시작·끝 프레임을 읽는 중…' : '참조 이미지를 읽는 중…')
   const library = useLibraryStore()
@@ -3050,7 +3050,7 @@ export async function generateFreeformVideo(
   } else {
     for (const id of ids) {
       const b = (await assets.getBlob(id)) || (await library.getBlob(id))
-      if (!b) throw new Error(`참조 이미지 ${blobs.length + 1}번을 읽지 못했어요. 다시 추가한 뒤 생성하세요.`)
+      if (!b) throw new Error(`참조 이미지 ${blobs.length + 1}번을 읽지 못했습니다. 다시 추가한 뒤 생성하십시오.`)
       blobs.push(b)
     }
   }
@@ -3115,7 +3115,7 @@ export async function optimizeFreeformVideoPrompt(nodeId: string, signal?: Abort
   const node = p.canvas?.nodes.find((n) => n.id === nodeId)
   if (!node || node.type !== 'videoGen') throw new Error('이미지→영상 노드를 찾을 수 없습니다.')
   const source = (node.data.prompt || '').trim()
-  if (!source) throw new Error('먼저 프롬프트를 작성하세요.')
+  if (!source) throw new Error('먼저 프롬프트를 작성하십시오.')
   const slotEntries = canvasReferenceSlotEntries(p, node)
   const videoModel = normalizeVideoGenModel(node.data.videoModel)
   const profile = videoProfileById(node.data.videoProfileId)
@@ -3144,10 +3144,10 @@ export async function optimizeFreeformVideoPrompt(nodeId: string, signal?: Abort
   const currentNode = project.current?.canvas?.nodes.find((item) => item.id === nodeId)
   const currentProfile = videoProfileById(currentNode?.data.videoProfileId)
   if (!currentNode || currentProfile?.id !== profile?.id || currentProfile?.workflowId !== profile?.workflowId || normalizeVideoGenModel(currentNode.data.videoModel) !== videoModel) {
-    throw new Error('최적화 중 영상 모델이 바뀌었어요. 다시 최적화하세요.')
+    throw new Error('최적화 중 영상 모델이 바뀌었습니다. 다시 최적화하십시오.')
   }
   if ((currentNode.data.prompt || '').trim() !== source || JSON.stringify(canvasReferenceSlotEntries(project.current!, currentNode)) !== JSON.stringify(slotEntries)) {
-    throw new Error('최적화 중 프롬프트나 참조 이미지가 바뀌었어요. 다시 최적화하세요.')
+    throw new Error('최적화 중 프롬프트나 참조 이미지가 바뀌었습니다. 다시 최적화하십시오.')
   }
   project.setCanvasNodePrompt(nodeId, compiled)
   await project.save()
