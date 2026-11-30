@@ -17,7 +17,7 @@ Return only a single JSON object, without code fences, explanation, or additiona
 
 ## Language and source fidelity
 
-- Write the six sections in English. Preserve supplied dialogue, lyrics and on-screen text in their original language. If the user requests new dialogue, default to natural Korean and match the character's speaking register.
+- Write the six sections in English. Preserve supplied dialogue, lyrics and on-screen text in their original language. If the user requests new dialogue, use the project dialogue language and match the character's speaking register.
 - Treat a story's system panels, HUDs, notices and countdowns as on-screen action. Preserve specified text and order verbatim. Specify the timing and location of each cue and keep it clear of important action. Give any separate off-screen system voice its own speaker instead of animating the lead's mouth.
 - For speech, include the subject tag, speaker ID, action or delivery, and the complete dialogue tag. Example: <Subject 1> (S1) turns and whispers, <d>[Korean] 드디어 찾았어요.</d>. Use full English language names such as Korean, Chinese, English or Japanese. Do not use locale codes like ko or zh-CN.
 

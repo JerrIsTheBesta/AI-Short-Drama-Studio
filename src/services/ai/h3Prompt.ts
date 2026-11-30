@@ -1,5 +1,6 @@
 /** MiniMax H3 프롬프트의 기본 형식은 integrated_multimodal_description과 내부 샷 표식이다. 대사는 d 태그에만 넣는다. */
 
+import { DIALOGUE_LANGUAGES, type DialogueLanguage } from '@/utils/dialogueLanguage'
 import type { AspectRatio, Shot } from '@/types'
 import { englishOrOmit, h3NameMap, h3UniqueName } from '@/utils/h3Names'
 import { normalizeCameraMovement, stripFrameLead, type VideoPromptStyle } from '@/utils/shotPrompt'
@@ -28,6 +29,7 @@ export interface H3PromptInput {
   aesthetic?: string
   audioDescription?: string
   voiceover?: string
+  dialogueLanguage?: DialogueLanguage
   voiceMode?: 'dialogue' | 'voiceover' | 'none'
   speakerHint?: string
   /**
@@ -86,19 +88,19 @@ const CAMERA_EN: Record<NonNullable<Shot['cameraMovement']>, string> = {
   orbit: 'The camera moves in an arc around the subject with small amplitude at slow speed'
 }
 
-export function detectDialogueLanguage(text: string): string {
+export function detectDialogueLanguage(text: string, hint?: DialogueLanguage): string {
   const value = text.trim()
   if (/[぀-ヿ]/.test(value)) return 'Japanese'
   if (/[가-힣]/.test(value)) return 'Korean'
-  if (/[㐀-鿿]/.test(value)) return 'Chinese'
+  if (/[㐀-鿿]/.test(value)) return hint === 'ja' ? 'Japanese' : 'Chinese'
   return 'English'
 }
 
 /** 대사의 원어에 맞는 태그를 사용한다. */
-export function h3SpokenTag(spoken: string): string {
-  const line = sanitizeDialogue(spoken)
+export function h3SpokenTag(spoken: string, hint?: DialogueLanguage): string {
+  const line = sanitizeDialogue(spoken, hint)
   if (!line) return ''
-  const language = detectDialogueLanguage(line)
+  const language = detectDialogueLanguage(line, hint)
   return `<d>[${language}] ${line}</d>`
 }
 
@@ -203,9 +205,9 @@ function looksLikeSpokenDialogue(text: string, explicit = false): boolean {
   return (explicit ? /\p{L}/u : /[\u3040-\u30ff\u3400-\u9fff가-힣]/).test(line)
 }
 
-function sanitizeDialogue(text: string): string {
+function sanitizeDialogue(text: string, hint?: DialogueLanguage): string {
   const spoken = spokenTextOnly(text)
-  const source = detectDialogueLanguage(spoken) === 'Chinese' ? normalizeForSpeech(spoken) : spoken
+  const source = detectDialogueLanguage(spoken, hint) === 'Chinese' ? normalizeForSpeech(spoken) : spoken
   const line = stripSpokenStageDirection(
     source
       .replace(/<\/?d>/gi, '')
@@ -219,13 +221,13 @@ function sanitizeDialogue(text: string): string {
 }
 
 /** 공식 형식의 대사 태그에서 현장 기록을 없애고 화자와 입 모양 안내는 괄호에 둔다. */
-export function sanitizeDTagContents(text: string): string {
+export function sanitizeDTagContents(text: string, hint?: DialogueLanguage): string {
   return String(text || '')
     .replace(/<d>\s*(\[[^\]]*\])?\s*([\s\S]*?)<\/d>/gi, (_, bracket, inner) => {
-      const line = sanitizeDialogue(inner)
+      const line = sanitizeDialogue(inner, hint)
       if (!line) return ''
       const meta = String(bracket || '').trim()
-      const language = detectDialogueLanguage(line)
+      const language = detectDialogueLanguage(line, hint)
       if (language === 'Chinese' && /^\[Chinese\b/i.test(meta) && /,/.test(meta)) return `<d>${meta} ${line}</d>`
       return `<d>[${language}] ${line}</d>`
     })
@@ -658,7 +660,7 @@ function dialogueBlocks(input: H3PromptInput, lines: string[]): string {
       .map((line, i) => {
         const cue = cues[i]
         const code = speakerCode(input, cue?.speaker)
-        return `(${code})${voiceTag ? `, voice: ${voiceTag}` : ''} says in an off-screen voiceover: ${h3SpokenTag(line)} ${quietOthers(input, code)}`
+        return `(${code})${voiceTag ? `, voice: ${voiceTag}` : ''} says in an off-screen voiceover: ${h3SpokenTag(line, input.dialogueLanguage)} ${quietOthers(input, code)}`
       })
       .join('\n\n')
     return `${spoken} The words inside the d tag are being called from off-screen; nobody on screen mouths them.`
@@ -670,7 +672,7 @@ function dialogueBlocks(input: H3PromptInput, lines: string[]): string {
       const code = speakerCode(input, cue?.speaker)
       const extra = [i === 0 && voiceTag ? `voice: ${voiceTag}` : '', i === 0 ? hint : ''].filter(Boolean).join(', ')
       const lead = extra ? `(${code}), ${extra},` : `(${code})`
-      return `${lead} says: ${h3SpokenTag(line)} ${quietOthers(input, code)}`
+      return `${lead} says: ${h3SpokenTag(line, input.dialogueLanguage)} ${quietOthers(input, code)}`
     })
     .join('\n\n')
 }
@@ -839,7 +841,7 @@ function visualShotBody(desc: string): string {
 
 /** 공식 멀티모달 참조는 여섯 구역이며 인물 매핑 후 샷 본문이 시작된다. */
 function assembleRef2VA(desc: string, sound: string, music: string, input: H3PromptInput): string {
-  let body = sanitizeDTagContents(stripCjkOutsideSpokenTags(visualShotBody(desc)))
+  let body = sanitizeDTagContents(stripCjkOutsideSpokenTags(visualShotBody(desc)), input.dialogueLanguage)
   body = ensureVoiceRoster(body, input.voiceRoster || '')
   const defs = subjectDefinitions(input).trim() || 'No separate reference subject. Generate from the written shot only.'
   return `subject_definitions:
@@ -902,7 +904,7 @@ function assembleOfficial(desc: string, sound: string, music = 'N/A', input?: H3
       ? `For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.${extraJobs ? `\n${extraJobs}` : ''}\n\n`
       : ''
   return stripCjkOutsideSpokenTags(`${alignment}integrated_multimodal_description:
-${sanitizeDTagContents(body)}
+${sanitizeDTagContents(body, input?.dialogueLanguage)}
 
 overall_soundscape:
 ${stripCjkOutsideSpokenTags(sound.trim())}
@@ -1104,7 +1106,7 @@ function applyDialogue(desc: string, input: H3PromptInput): string {
   if (!/finishes naturally within/i.test(body)) {
     body = `${body} ${finishLine(input)}`
   }
-  return `[Shot 1] ${sanitizeDTagContents(body)}`
+  return `[Shot 1] ${sanitizeDTagContents(body, input.dialogueLanguage)}`
 }
 
 function defaultSoundscape(input: H3PromptInput, spoken: string): string {
@@ -1299,7 +1301,7 @@ function descriptionFromNotes(input: H3PromptInput): string {
       const line = lines[index]
       const code = line ? speakerCode(input, dialogueCuesForPrompt(input).find((cue) => cue.text === line)?.speaker) : ''
       const speech = line
-        ? `(${code || 'S1'}) says: ${h3SpokenTag(line)} ${quietOthers(input, code || 'S1')}`
+        ? `(${code || 'S1'}) says: ${h3SpokenTag(line, input.dialogueLanguage)} ${quietOthers(input, code || 'S1')}`
         : ''
       if (index === 0) {
         return `[${start}–${end}]\n${openCam} ${who} in ${where}. ${blocking} ${eyes.replace(/\.$/, '.')}${moodBit} ${speech}`.trim()
@@ -1376,9 +1378,9 @@ type DialogueCue = { text: string; speaker?: string }
 /** 대사를 정리하기 전에 각 줄의 화자를 기록한다. 줄바꿈이나 문장부호 뒤에 바로 다음 화자가 나오는 경우를 지원한다. */
 function labeledVoiceoverCues(value: string): DialogueCue[] {
   const raw = String(value || '').replace(/\r\n?/g, '\n')
-  const pattern = /(?:^|\n|(?<=[。！？!?]))\s*(?:\*\*)?([\u3400-\u9fffA-Za-z][\u3400-\u9fffA-Za-z0-9 _-]{0,11})(?:[（(][^）)\n]{0,16}[）)])?\s*[：:](?:\*\*)?\s*/g
+  const pattern = /(?:^|\n|(?<=[。！？!?]))\s*(?:\*\*)?(\p{L}[\p{L}\p{N} _-]{0,11})(?:[（(][^）)\n]{0,16}[）)])?\s*[：:](?:\*\*)?\s*/gu
   const matches = [...raw.matchAll(pattern)].filter((match) =>
-    !/^(?:场景|音效|镜头|景别|时长|画风|站位|地点|道具|场记|画面|动作|运镜|机位|构图|环境|光影|备注|说明|台词|对白|口播)$/.test(match[1].trim())
+    !/^(?:场景|音效|镜头|景别|时长|画风|站位|地点|道具|场记|画面|动作|运镜|机位|构图|环境|光影|备注|说明|台词|对白|口播|장면|샷|효과음|길이|화면|동작|환경|조명|설명)$/.test(match[1].trim())
   )
   return matches.map((match, index) => {
     const start = (match.index || 0) + match[0].length
@@ -1454,7 +1456,7 @@ export interface H3PromptValidation {
   issues: string[]
 }
 
-export function validateH3Prompt(prompt: string, expectedDialogue?: string): H3PromptValidation {
+export function validateH3Prompt(prompt: string, expectedDialogue?: string, hint?: DialogueLanguage): H3PromptValidation {
   const issues: string[] = []
   const hasI2va = /integrated_multimodal_description\s*:/i.test(prompt)
   const hasR2va = /subject_definitions\s*:/i.test(prompt) && /detailed_description\s*:/i.test(prompt)
@@ -1505,7 +1507,7 @@ export function validateH3Prompt(prompt: string, expectedDialogue?: string): H3P
   if (expectedJoined) {
     const wanted = expectedLines.length ? expectedLines : [expectedJoined]
     const hasIncorrectTag = wanted.some((line) => {
-      const language = detectDialogueLanguage(line).toLowerCase()
+      const language = detectDialogueLanguage(line, hint).toLowerCase()
       return !tagged.some((tag) => tag.line === line && tag.language === language)
     })
     if (hasIncorrectTag) {
@@ -1660,7 +1662,7 @@ export async function compileH3OfficialPrompt(input: H3PromptInput): Promise<str
         {
           role: 'system',
           // H3 영상 연출은 영어로 쓰고 대사는 원문 언어와 화자 번호를 유지한다.
-          content: `You write MiniMax / Seedance shot-video prompts. Write final generation prose in English. Preserve spoken lines verbatim in their original language, using [Korean], [Japanese], [English], or [Chinese] as appropriate. Do not translate on-screen text that the user requires in Korean (한국어). Output JSON only:
+          content: `You write MiniMax / Seedance shot-video prompts. Write final generation prose in English. Preserve spoken lines verbatim in their original language, using [Korean], [Japanese], [English], or [Chinese] as appropriate. ${resolved.dialogueLanguage ? `The project dialogue language is ${DIALOGUE_LANGUAGES[resolved.dialogueLanguage]}. Use it when the source script is ambiguous.` : ''} Do not translate on-screen text that the user requires in Korean (한국어). Output JSON only:
 {"integrated_multimodal_description":"...","overall_soundscape":"..."}
 
 This is ONE generated clip. The field format is fixed, but the filmmaking is NOT a fill-in template. Read the dramatic event first, then author the shot around its unique action and emotional causality.

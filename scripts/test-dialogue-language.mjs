@@ -32,6 +32,8 @@ test('생성 지시에서 대사 언어와 한국어 설명을 구분하고 기�
 })
 
 test('H3 대사 태그가 대사의 원어를 보존합니다', () => {
+  assert.equal(h3SpokenTag('大丈夫！', 'ja'), '<d>[Japanese] 大丈夫！</d>')
+  assert.equal(sanitizeDTagContents('<d>[Chinese] 大丈夫！</d>', 'ja'), '<d>[Japanese] 大丈夫！</d>')
   assert.equal(h3SpokenTag('ここで待っていて。'), '<d>[Japanese] ここで待っていて。</d>')
   assert.equal(h3SpokenTag('Stay here.'), '<d>[English] Stay here.</d>')
   assert.equal(h3SpokenTag('여기서 기다려.'), '<d>[Korean] 여기서 기다려.</d>')

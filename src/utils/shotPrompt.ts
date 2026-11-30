@@ -66,7 +66,7 @@ Describe causes and visible effects in order: opening posture, a trigger such as
 
 Divide the shot into two to five contiguous intervals covering zero through the end. Set boundaries at story beats. For each beat, identify who acts and speaks, where other characters stand and look, why expressions change, and how the camera follows or holds. Give the camera's starting position and framing, motivation for movement or a focus change, what it reveals, and where it settles. Allow pullbacks, tracking, rising or descending, pans, tilts, or cuts when movement, spectacle, a reveal, or impact calls for them.
 
-Specify synchronized sounds and how actions affect light, rain, fog, dust, fire, fabric, or objects. Use exact source dialogue. If you need to supply new lines, write them in Korean. Adult narration is off-camera and visible actors keep their mouths closed. Honor all exclusions in the script.
+Specify synchronized sounds and how actions affect light, rain, fog, dust, fire, fabric, or objects. Use exact source dialogue. Use the project dialogue language for newly requested spoken lines. Adult narration is off-camera and visible actors keep their mouths closed. Honor all exclusions in the script.
 
 Use reference images for faces and wardrobe. Avoid generic directions about static expressions or moving clothes and atmosphere. State each person's exact gaze target.
 
