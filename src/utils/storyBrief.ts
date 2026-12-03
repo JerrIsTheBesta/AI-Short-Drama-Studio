@@ -1,4 +1,5 @@
 import type { Project } from '@/types'
+import { looksLikeUserPlay } from '@/utils/scriptMarkdown'
 
 const PIPELINE_CMD =
   /^(继续|下一步|先看看|确认通过|验收|提炼节点|重新提炼|续写|全流程)|第\s*\d+\s*镜|出人设|出图|配图|生成视频|口播/
@@ -57,6 +58,16 @@ export function isNewStoryBrief(text: string, p?: Project | null): boolean {
   if (/[A-Za-z]:[\\/]/.test(t)) return false
   if (isPipelineCommand(t)) return false
   if (/续写|接着写|再写[一两三四\d]*场|提炼节点|确认通过|第\s*\d+\s*镜/.test(t) && t.length < 40) {
+    return false
+  }
+  if (looksLikeUserPlay(t)) return false
+  const owned = p?.script
+  const ownedText = owned?.content?.trim() || ''
+  if (
+    ownedText &&
+    (owned?.origin === 'imported' || (owned?.playReady && looksLikeUserPlay(ownedText))) &&
+    !/重新写(?:完整)?剧本|重写(?:完整)?剧本|改写剧本|新故事|新剧本/.test(t)
+  ) {
     return false
   }
   const creative =

@@ -44,7 +44,7 @@ const mocks = {
     export const runExtractStoryboard=async(_log,_signal,_opts,stage)=>{globalThis.__agentTest.calls.push('extract:'+stage)};
   `
 }
-const real = new Set(['actionPolicy', 'toolRegistry', 'agentLoop', 'planner', 'taskStore', 'visualStyle', 'abort', 'agentMedia'])
+const real = new Set(['actionPolicy', 'toolRegistry', 'agentLoop', 'planner', 'taskStore', 'visualStyle', 'abort', 'agentMedia', 'scriptMarkdown', 'scriptPermission'])
 const result = await build({
   stdin: { contents: `export * from './src/services/canvas/actionPolicy'; export * from './src/services/canvas/toolRegistry';
     export * from './src/services/canvas/agentLoop'; export * from './src/services/canvas/planner'; export * from './src/utils/visualStyle';`, resolveDir: process.cwd() },
@@ -82,6 +82,18 @@ function reset() {
 }
 const options = { request: '重做', autonomy: 'gated', onEvent: ()=>{} }
 async function test(name, fn) { reset(); await fn(); tests++; console.log('PASS', name) }
+
+await test('导入原稿：工具参数不能授权改写，「继续」不能自动续写', async()=>{
+  const p=globalThis.__agentTest.store.current
+  for (const tool of ['seed_script','generate_play','generate_storyboard']) {
+    await api.executeRegisteredTool({tool,text:'重新写剧本'}, {request:'不要改写剧本，只拆分镜',onLog:()=>{}})
+    assert.equal(p.script.content,'原文台词不可改')
+  }
+  await assert.rejects(api.executeRegisteredTool({tool:'continue_play',text:'续写下一集'}, {request:'继续',onLog:()=>{}}), /明确要求续写/)
+  p.script.playReady=false
+  p.subjects=[]
+  assert.equal(api.preflightRegisteredTool({tool:'extract_cast'}).state,'ready')
+})
 
 await test('截图请求改走人物图和场景图，不重新提炼，也不自动生成后续视频', async()=>{
   const p=globalThis.__agentTest.store.current

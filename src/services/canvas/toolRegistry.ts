@@ -3,6 +3,8 @@ import { needsExternalTts } from '@/utils/shot'
 import { stillModeForShot, shotsMissingKeyframe, shotsMissingStoryboard, needsShotFrames, shotUsesFrames } from '@/utils/videoStill'
 import { inferVisualStyleFromText } from '@/utils/visualStyle'
 import { topicFromBrief } from '@/utils/storyBrief'
+import { looksLikeUserPlay } from '@/utils/scriptMarkdown'
+import { permittedScriptEdit } from './scriptPermission'
 import { controlledSignal, isAbortError, isTimeoutAbort } from '@/services/ai/abort'
 import { VIDEO_GEN_CONCURRENCY } from './jobs'
 import {
@@ -89,6 +91,7 @@ export interface AgentToolAction {
 }
 
 export interface ToolExecutionContext {
+  request?: string
   signal?: AbortSignal
   onLog: (message: string) => void
 }
@@ -184,7 +187,7 @@ export function preflightRegisteredTool(raw: unknown): ToolPreflight {
     return { state: 'skip', detail: '人物、场景和分镜已经提炼完毕；没有重复提取。重画图片应使用生成工具。' }
   }
 
-  if (action.tool === 'extract_cast' && !(project.script?.playReady && project.script.content?.trim())) {
+  if (action.tool === 'extract_cast' && !((project.script?.playReady || project.script?.origin === 'imported') && project.script.content?.trim())) {
     return {
       state: 'repair',
       detail: '提炼节点前缺少完整剧本，先补写剧本',
@@ -524,11 +527,11 @@ const definitions: ToolDefinition[] = [
       )
       const explicitReplace =
         /重新写(?:完整)?剧本|重写(?:完整)?剧本|换(?:一个|成).{0,12}(?:故事|剧本)|新故事|新剧本|从头(?:写|开始)/.test(text)
-      if (cur.script?.origin === 'imported' && !explicitReplace) {
+      if (cur.script?.origin === 'imported' && permittedScriptEdit(ctx.request) !== 'write') {
         ctx.onLog('导入的剧本保持原文，不会用聊天内容覆盖')
         return '这是导入的剧本，正文保持不动。要拆分镜请直接提炼；要重写请明确说「重新写剧本」。'
       }
-      if (hasFullPlay && !explicitReplace) {
+      if (hasFullPlay && !(cur.script?.origin === 'imported' ? permittedScriptEdit(ctx.request) === 'write' : explicitReplace)) {
         ctx.onLog('已有完整剧本；已阻止用当前聊天短句覆盖正文')
         return '保留已有完整剧本。人物反馈或局部修改不会再清空正文。'
       }
@@ -560,6 +563,14 @@ const definitions: ToolDefinition[] = [
   {
     name: 'generate_play', phase: 0, timeoutMs: 420_000, estimate: oneLlm,
     async execute(action, ctx) {
+      const project = useProjectStore()
+      const script = project.current?.script
+      const content = script?.content?.trim() || ''
+      const owned = Boolean(content) && (script?.origin === 'imported' || Boolean(script?.playReady && looksLikeUserPlay(content)))
+      if (owned && permittedScriptEdit(ctx.request) !== 'write') {
+        ctx.onLog('已有用户剧本，不再另写一版')
+        return '这份剧本已经在画布上。要人物、场景或分镜，直接提炼；要换故事请明确说「重新写剧本」。'
+      }
       const { runGeneratePlay } = await import('./runner')
       await runGeneratePlay(ctx.onLog, ctx.signal, undefined, {
         mode: 'write',
@@ -572,6 +583,8 @@ const definitions: ToolDefinition[] = [
   {
     name: 'continue_play', phase: 0, timeoutMs: 420_000, estimate: oneLlm,
     async execute(action, ctx) {
+      const script = useProjectStore().current?.script
+      if (script?.origin === 'imported' && permittedScriptEdit(ctx.request) !== 'continue') throw Error('保留导入原稿；只有明确要求续写才会追加剧情。')
       const { runGeneratePlay } = await import('./runner')
       await runGeneratePlay(ctx.onLog, ctx.signal, undefined, {
         mode: 'continue',
@@ -584,6 +597,14 @@ const definitions: ToolDefinition[] = [
   {
     name: 'generate_storyboard', phase: 0, timeoutMs: 420_000, estimate: oneLlm,
     async execute(action, ctx) {
+      const project = useProjectStore()
+      const script = project.current?.script
+      const content = script?.content?.trim() || ''
+      const owned = Boolean(content) && (script?.origin === 'imported' || Boolean(script?.playReady && looksLikeUserPlay(content)))
+      if (owned && permittedScriptEdit(ctx.request) !== 'write') {
+        ctx.onLog('已有用户剧本，不再另写一版')
+        return '这份剧本已经在画布上。要人物、场景或分镜，直接提炼；要换故事请明确说「重新写剧本」。'
+      }
       const { runGeneratePlay } = await import('./runner')
       await runGeneratePlay(ctx.onLog, ctx.signal, undefined, {
         mode: 'write',
@@ -1043,7 +1064,14 @@ const definitions: ToolDefinition[] = [
   },
   {
     name: 'run_node', phase: 2, timeoutMs: 30 * 60_000, required: ['nodeId'], estimate: oneImage,
-    async execute(action, ctx) { await runCanvasNode(action.nodeId!, progress(ctx), ctx.signal); return '节点完成' }
+    async execute(action, ctx) {
+      const p = useProjectStore().current
+      if (p?.script?.origin === 'imported' && p.canvas?.nodes.some(n => n.id === action.nodeId && n.type === 'script') && permittedScriptEdit(ctx.request) !== 'write') {
+        throw Error('运行剧本节点会重新写作；导入的正文保持不动，拆分镜请直接提炼。')
+      }
+      await runCanvasNode(action.nodeId!, progress(ctx), ctx.signal)
+      return '节点完成'
+    }
   },
   {
     name: 'optimize_node_prompt', phase: 2, timeoutMs: 240_000, required: ['nodeId'], estimate: oneLlm,

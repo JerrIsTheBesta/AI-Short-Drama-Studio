@@ -511,6 +511,44 @@ function guessLocationAnchor(name: string, description: string): string {
   return hit?.[0] || `${name}主锚`
 }
 
+const SPEAKER_LINE = /^[\s>*-]*([\u4e00-\u9fffA-Za-z·][\u4e00-\u9fffA-Za-z0-9·]{0,11})(?:[（(][^）)\n]{0,16}[）)])?\s*[：:]\s*\S/
+
+function plainPlaceName(raw: string): string {
+  return raw
+    .replace(/[【】]/g, '')
+    .split(/[｜|]/)[0]
+    .replace(/\s*(日|夜|晨|黄昏|傍晚|白天|室内|室外)\s*$/g, '')
+    .replace(/^(?:内景|外景|半外景)\s*/, '')
+    .trim()
+}
+
+function plainSceneHeading(line: string): string {
+  const trimmed = line.trim().replace(/^#{1,4}\s*/, '')
+  const numbered = trimmed.match(/^(?:场景|第)\s*[0-9一二三四五六七八九十]+\s*场?(?:\s*[｜|:：.\-、]\s*|\s+)(.+)$/)
+  const slug = trimmed.match(/^(?:内景|外景|半外景|INT\.|EXT\.)\s*[｜|.]?\s*(.+)$/i)
+  const place = plainPlaceName(numbered?.[1] || slug?.[1] || '')
+  if (place.length < 2 || /^[0-9一二三四五六七八九十]+$/.test(place)) return ''
+  return place
+}
+
+/** 用户上传或粘贴的成稿，不是一句让智能体自由发挥的梗概。 */
+export function looksLikeUserPlay(text: string): boolean {
+  const body = text.trim()
+  if (body.length < 80) return false
+  const speakers = new Set<string>()
+  let sceneHeads = 0
+  for (const line of body.split('\n')) {
+    const trimmed = line.trim()
+    if (plainSceneHeading(trimmed)) sceneHeads += 1
+    const speaker = trimmed.match(SPEAKER_LINE)
+    if (!speaker) continue
+    const name = speaker[1].trim()
+    if (!name || name.length > 8 || isFieldLabelName(name) || SKIP_SUBJECT.test(name)) continue
+    speakers.add(name)
+  }
+  return (sceneHeads >= 1 && speakers.size >= 2) || speakers.size >= 4 || (sceneHeads >= 2 && body.length >= 200)
+}
+
 /** 不靠模型：从环境设定和「内景｜地点」场记抽出地点，提炼失败时兜底。 */
 export function extractLocationsFromPlay(markdown: string): PlayLocationDraft[] {
   const sections = splitH2(markdown || '')
@@ -548,6 +586,12 @@ export function extractLocationsFromPlay(markdown: string): PlayLocationDraft[] 
     const loc = heading?.[1]?.trim()
     const weather = heading?.[2]?.trim()
     if (loc) add(loc, '', weather)
+    const fromTitle = plainSceneHeading(sec.title)
+    if (fromTitle) add(fromTitle, `${fromTitle}。只保留剧本写明的空间，不补充剧情。`)
+  }
+  for (const line of (markdown || '').split('\n')) {
+    const place = plainSceneHeading(line)
+    if (place) add(place, `${place}。只保留剧本写明的空间，不补充剧情。`)
   }
 
   return out
@@ -685,7 +729,7 @@ export function extractSubjectsFromPlay(markdown: string): Array<{
     out.push({
       name,
       kind: 'person',
-      description: (description || `${name}，外貌与服装按剧本补全`).slice(0, 1200),
+      description: (description || `剧本未写外貌。只按正文里对${name}的描写，不要另编身份、身世或关系。`).slice(0, 1200),
       role: roleText.slice(0, 200),
       stateVariants: stateText || '单一状态',
       fromReference: false
@@ -710,6 +754,13 @@ export function extractSubjectsFromPlay(markdown: string): Array<{
     /\*\*([^*：:\n]{1,16})[：:]\*\*[ \t]*\n*[ \t]*[「“"『']/g
   )) {
     add(m[1])
+  }
+  for (const line of (markdown || '').split('\n')) {
+    const speaker = line.trim().match(SPEAKER_LINE)
+    if (!speaker) continue
+    const name = speaker[1].trim()
+    if (name.length > 8 || /^场景|^第.+场$/.test(name)) continue
+    add(name)
   }
   return out
 }

@@ -186,6 +186,7 @@ export async function runAgentLoop(rawActions: unknown[], options: AgentLoopOpti
       await patchAgentTask(task.id, { currentStep: action.tool })
       try {
         const detail = await executeRegisteredTool(action, {
+          request: options.request,
           signal: options.signal,
           onLog: (label) => options.onEvent({ kind: 'log', label, step: stepKey })
         })

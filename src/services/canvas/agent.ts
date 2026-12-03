@@ -7,6 +7,8 @@ import { useProjectStore } from '@/stores'
 import type { Project } from '@/types'
 import { needsShotFrames, shotsMissingKeyframe, shotsMissingStoryboard } from '@/utils/videoStill'
 import { collectStoryBrief, isNewStoryBrief } from '@/utils/storyBrief'
+import { looksLikeUserPlay, scriptFromImportedPlay } from '@/utils/scriptMarkdown'
+import { permittedScriptEdit } from './scriptPermission'
 import { rebuildCanvasGraph } from './layout'
 import { projectContextPrompt } from './contextBuilder'
 import { runAgentLoop } from './agentLoop'
@@ -107,7 +109,7 @@ const TOOLS_HINT = `你是剧流 Studio 画布上的现场助理。一边干活�
 4. 已有完整剧本时：
    - 用户说「续写 / 接着写 / 再写两场」→ continue_play，保留已有场次。
    - 用户明确说「重新写剧本」，或在讲一个和当前剧本无关的新故事（新题材、新人物、新画风）→ 必须先 seed_script（text=用户这几轮的故事原文，含画风时长题材人物），再 generate_play。禁止 continue_play，禁止拿旧剧本当草稿。
-4b. 当前剧本 origin 为 imported（用户导入的成稿）时：拆分镜、提炼人物、提炼场景只能 extract_cast。禁止 seed_script、generate_play、generate_storyboard，禁止改写、润色或替换正文。对白和情节必须原样拆进镜头。只有用户明确说「重新写剧本 / 重写剧本」才允许改写。
+4b. 用户已经上传、粘贴或导入剧本时，正文就是成稿。拆分镜、提炼人物、提炼场景只能 extract_cast，人物和地点只取原文里有的，禁止补对手、亲人、结局或另一套故事。禁止 seed_script、generate_play、generate_storyboard，禁止改写、润色或替换正文。只有用户明确说「重新写剧本 / 重写剧本」才允许改写。
 5. 批量、耗时、不可逆的生成（补齐全部人设图 / 全部场景 / 全部关键帧 / 全部视频 / 全部配音）默认一次做一小批，做完在 say 里点明下一步，用户说「继续 / 全流程」再往下；其余所有操作——建节点、连线、删节点、改提示词、重命名、重跑单个节点、重排画布、体检——用户说一次就一次做完，不要分批磨。
 6. 普通创作不生成故事看板，用人设图和场景图画「这一镜正在发生的事件」关键帧，再出视频。AI 短剧才走故事看板。
 6b. 首尾帧这一站不能被跳过：只要画布上有「首尾帧」分组（项目开了首尾帧链，或某个镜头自己选了首尾帧模式），出视频前必须先给每个镜头画起始帧和结束帧（generate_all_frames 一次补齐，或按镜 generate_shot_frames），画完才 generate_video / generate_all_videos。顺序是：人设 → 场景 →（走首尾帧的镜头跳过关键帧/看板）→ 首尾帧 → 视频。禁止从场景锚点/关键帧直接跳到视频：没画帧，视频根本拿不到首尾帧，这个模式等于白开。画帧失败不要卡住流程，记一笔后照常出片。
@@ -255,6 +257,9 @@ export async function runAgentTurn(
   const material = await buildMaterialBlock(userText, options.attachments, (label) =>
     onEvent({ kind: 'log', label })
   )
+  if (await keepUploadedPlay(baseText, options.attachments)) {
+    onEvent({ kind: 'log', label: '已按你给的剧本保存，后面只拆这份，不另写故事。' })
+  }
   if (material) userText = `${material}\n\n${userText}`
   const hasPipeline = hasPipelineData(p0)
   // 意图分类全部由 LLM 完成（正式模式）；演示模式退回 detectIntent 规则兜底
@@ -352,7 +357,7 @@ export async function runAgentTurn(
       onEvent({ kind: 'plan', label: '计划 1 步：优化节点提示词', plan: buildPlanFromActions(plan0.actions as any, intent.label) })
       onEvent({ kind: 'log', label: '开始在画布上干活' })
       const loop0 = await runAgentLoop(plan0.actions, {
-        request: userText,
+        request: baseText,
         autonomy: options.autonomy ?? getAgentState().autonomy,
         signal: options.signal,
         onEvent
@@ -499,7 +504,7 @@ export async function runAgentTurn(
   onEvent({ kind: 'log', label: '开始在画布上干活' })
   const autonomy = options.autonomy ?? getAgentState().autonomy
   const loop = await runAgentLoop(plan.actions.slice(0, MAX_ACTIONS_PER_TURN), {
-    request: userText,
+    request: baseText,
     autonomy,
     signal: options.signal,
     onEvent,
@@ -1124,17 +1129,50 @@ function dedupeActions(actions: any[]): any[] {
   return uniqueActions(actions)
 }
 
-const SCRIPT_REWRITE = /重新写(?:完整)?剧本|重写(?:完整)?剧本|改写剧本|换(?:一个|成).{0,12}(?:故事|剧本)|新故事|新剧本/
+function userPlayText(userText: string, attachments?: AgentAttachment[]): string {
+  const fromFile = (attachments || [])
+    .filter(item => looksLikeUserPlay(item.content) || (!!item.content.trim() && /剧本|分镜|提炼人物|提取场景/.test(userText + item.name) && /\.(?:md|markdown|txt|fountain)$/i.test(item.name)))
+    .map((item) => item.content.trim())
+    .sort((a, b) => b.length - a.length)[0]
+  if (fromFile) return fromFile
+  return looksLikeUserPlay(userText) ? userText.trim() : ''
+}
 
-/** 导入的成稿只允许拆镜，不允许智能体先重写剧本。 */
+/** 本轮附上或粘贴的成稿写入项目，避免智能体把它当成梗概另写一版。 */
+async function keepUploadedPlay(userText: string, attachments?: AgentAttachment[]): Promise<boolean> {
+  const play = userPlayText(userText, attachments)
+  const project = useProjectStore()
+  const current = project.current
+  if (!play || !current) return false
+  const existing = current.script?.content?.trim() || ''
+  if (existing === play && current.script?.origin === 'imported' && current.script?.playReady) return false
+  const filename = attachments?.find((item) => item.content.trim() === play)?.name || ''
+  const script = scriptFromImportedPlay(current, play, filename)
+  project.setScript(script)
+  project.applyPlayTitle(script.topic)
+  await project.save()
+  return true
+}
+
+function asksToUseExistingPlay(userText: string): boolean {
+  const head = looksLikeUserPlay(userText) ? userText.split('\n').slice(0, 2).join('\n') : userText
+  if (looksLikeUserPlay(head)) return /拆分镜|出分镜|生成分镜|提炼|提取/.test(head)
+  if (/视频|配音|关键帧|重画|重做/.test(head) && !/拆|提炼|提取/.test(head)) return false
+  return /拆分镜|拆镜|出分镜|生成分镜|做分镜|提炼|提取|拆人物|拆场景|场景描点/.test(head)
+}
+
+/** 已有成稿只允许按原文拆，不允许智能体先重写剧本。 */
 function protectImportedScript(actions: any[], userText: string): any[] {
-  const origin = useProjectStore().current?.script?.origin
-  if (origin !== 'imported' || SCRIPT_REWRITE.test(userText)) return actions
+  const script = useProjectStore().current?.script
+  const content = script?.content?.trim() || ''
+  const owned = Boolean(content) && (script?.origin === 'imported' || Boolean(script?.playReady && looksLikeUserPlay(content)))
+  if (!owned) return actions
+  const edit = permittedScriptEdit(userText)
   const kept = actions.filter(
-    (item) => !['generate_play', 'generate_storyboard', 'seed_script'].includes(String(item?.tool || ''))
+    (item) => item.tool === 'continue_play' ? edit === 'continue' :
+      !['generate_play', 'generate_storyboard', 'seed_script'].includes(String(item?.tool || '')) || edit === 'write'
   )
-  const askedSplit = explicitlyRequestsExtraction(userText)
-  if (askedSplit && actions.length && !kept.some((item) => item.tool === 'extract_cast')) {
+  if ((explicitlyRequestsExtraction(userText) || asksToUseExistingPlay(userText)) && !kept.some((item) => item.tool === 'extract_cast')) {
     kept.unshift({ tool: 'extract_cast' })
   }
   return kept

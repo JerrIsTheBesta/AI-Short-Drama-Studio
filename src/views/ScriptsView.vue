@@ -815,6 +815,7 @@ async function applyToProject() {
     aspectRatio: prev?.aspectRatio ?? project.current.settings.aspectRatio,
     shotDuration: prev?.shotDuration ?? project.current.settings.defaultShotDuration ?? 5,
     playReady: true,
+    origin: 'imported',
     createdAt: prev?.createdAt ?? Date.now()
   })
   project.applyPlayTitle(doc.title)

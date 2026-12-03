@@ -52,7 +52,8 @@ import { videoRequiresStoryboard } from '@/utils/storyboardGate'
 import { stillModeForShot, shotsMissingKeyframe, shotsMissingStoryboard, needsShotFrames, shotUsesFrames } from '@/utils/videoStill'
 import {
   extractPlayDirectives,
-  extractSceneSlice
+  extractSceneSlice,
+  looksLikeUserPlay
 } from '@/utils/scriptMarkdown'
 import { countAddedPlayScenes } from '@/utils/playContinue'
 import {
@@ -2340,7 +2341,7 @@ export async function runExtractStoryboard(
       existingSubjects,
       existingScenes,
       workflowMode: project.current.script.workflowMode,
-      verbatim: project.current.script.origin === 'imported',
+      verbatim: project.current.script.origin === 'imported' || looksLikeUserPlay(project.current.script.content || ''),
       resumeBatchShots: resumeBatches,
       onBatchDone: (index, rows) => {
         if (!project.current?.script) return
